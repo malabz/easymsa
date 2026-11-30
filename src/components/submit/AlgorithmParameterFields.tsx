@@ -12,7 +12,7 @@ type ParameterError = {
 } | null;
 
 type AlgorithmParameterFieldsProps = {
-  algorithm: AlignmentAlgorithm;
+  algorithm: AlignmentAlgorithm | "muscle5";
   error: ParameterError;
   maxThreadPerJob: number;
   onChange: (value: AlgorithmParameterDraft) => void;

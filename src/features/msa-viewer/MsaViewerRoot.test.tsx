@@ -105,7 +105,7 @@ describe("MsaViewerRoot scientific workspace", () => {
     expect(accessibility.violations).toEqual([]);
   });
 
-  it("keeps protein data in neutral browsing mode without nucleotide-only controls", () => {
+  it("colors protein residues by class and keeps nucleotide-only controls out of the viewer", () => {
     renderViewer(alignment([
       { id: "protein-a", rowKey: "row:a", sequence: "MELK" },
       { id: "protein-b", rowKey: "row:b", sequence: "MQLK" }
@@ -114,7 +114,8 @@ describe("MsaViewerRoot scientific workspace", () => {
       alignmentMode: "neutral"
     }));
 
-    expect(screen.getByText(/Protein sequences are available for browsing only/)).not.toBeNull();
+    expect(screen.getByText(/Residues are colored by amino acid class/)).not.toBeNull();
+    expect(screen.getByLabelText("Amino acids colored by residue class")).not.toBeNull();
     expect(screen.queryByRole("combobox", { name: "Statistics scope" })).toBeNull();
     expect(screen.queryByRole("searchbox", { name: "Search DNA\/RNA motif" })).toBeNull();
     expect(screen.queryByText("Set as reference")).toBeNull();
@@ -131,7 +132,7 @@ describe("MsaViewerRoot scientific workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export image" }));
     expect(screen.queryByLabelText("Active analysis tracks")).toBeNull();
     expect(screen.queryByLabelText("Consensus")).toBeNull();
-    expect(screen.queryByLabelText("Color legend")).toBeNull();
+    expect((screen.getByLabelText("Color legend") as HTMLInputElement).checked).toBe(true);
   });
 
   it("reports duplicate headers while keeping content-derived row identities", async () => {

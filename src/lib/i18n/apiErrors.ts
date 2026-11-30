@@ -1,4 +1,5 @@
 import { EasyMsaApiError } from "../api/client";
+import { submissionIssueMessage } from "../submit/nucleotideInput";
 
 type Locale = "zh" | "en";
 
@@ -52,8 +53,12 @@ export function apiErrorMessage(error: unknown, locale: Locale, fallback?: strin
     const {record,position,characters} = value.details;
     return locale === "zh" ? `第 ${record} 条序列在位置 ${position} 包含不支持的字符 ${characters.map(char=>JSON.stringify(char)).join("、")}；仅支持 DNA / RNA，输入未被替换。` : `Sequence ${record}, position ${position}: unsupported characters ${characters.map(char=>JSON.stringify(char)).join(", ")}. DNA / RNA only; input was not changed.`;
   }
+  if (value?.code === "UNSUPPORTED_AMINO_ACID" && value.details?.record && value.details.position && value.details.characters) {
+    return submissionIssueMessage({ record: value.details.record, position: value.details.position, characters: value.details.characters }, locale, true);
+  }
+  if (value?.code === "MUSCLE5_UNAVAILABLE") return locale === "zh" ? "蛋白质比对服务暂不可用。" : "Protein alignment is temporarily unavailable.";
   if (value?.code === "INPUT_VALIDATION" && value.message) return value.message;
-  if (["UNSUPPORTED_NUCLEOTIDE","INVALID_FASTA","INVALID_FASTA_ENCODING","EMPTY_FASTA_RECORD","TOO_FEW_SEQUENCES"].includes(value?.code ?? "")) return locale === "zh" ? "请检查 FASTA 标题和序列内容。至少两条 DNA / RNA 序列，使用核酸 IUPAC 字母。" : "Check FASTA headers and sequences. Provide at least two DNA / RNA sequences using nucleotide IUPAC letters.";
+  if (["INVALID_FASTA","INVALID_FASTA_ENCODING","EMPTY_FASTA_RECORD","TOO_FEW_SEQUENCES"].includes(value?.code ?? "")) return locale === "zh" ? "请提供 UTF-8 FASTA，至少两条序列，每条都需要标题和序列内容。" : "Provide UTF-8 FASTA with at least two sequences, each with a header and sequence.";
   const translated = value?.code && messages[value.code]?.[locale === "zh" ? 0 : 1];
   if (translated) {
     const record = value.message?.match(/(?:at record|at line)\s+(\d+)/i)?.[1];

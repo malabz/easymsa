@@ -186,7 +186,7 @@ export function JobStatusCard({ job, token }: { job: JobDetail; token: string })
                   {preprocessText.title}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  {preprocess.mode === "filter"
+                  {preprocess.mode === "protein" ? (locale === "zh" ? "保留所有输入的氨基酸序列。" : "All input protein sequences are retained.") : preprocess.mode === "filter"
                     ? preprocessText.modeFilter
                     : preprocessText.modeAudit}
                 </p>

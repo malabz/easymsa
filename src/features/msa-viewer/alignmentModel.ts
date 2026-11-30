@@ -244,7 +244,7 @@ export function buildAlignmentDescriptor(
   if (alignmentMode === "rawUnequal") {
     warnings.push("unequal_sequence_lengths");
   }
-  if (inference.hasT && inference.hasU && inference.alphabet === "nucleotide") {
+  if (alphabet !== "protein" && inference.hasT && inference.hasU && inference.alphabet === "nucleotide") {
     warnings.push("mixed_t_u_alphabet");
   }
   if (inference.alphabet === "unknown") {
@@ -254,7 +254,8 @@ export function buildAlignmentDescriptor(
     warnings.push("invalid_alignment_symbol");
   }
   if (
-    options.declaredAlphabet &&
+      options.declaredAlphabet &&
+      !(options.declaredAlphabet === "protein" && inference.proteinCompatibleFraction === 1) &&
     inference.alphabet !== "unknown" &&
     alphabetFamily(options.declaredAlphabet) !== alphabetFamily(inference.alphabet)
   ) {

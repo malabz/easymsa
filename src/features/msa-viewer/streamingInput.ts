@@ -16,6 +16,7 @@ export async function readAlignmentStream(request: MsaInputWorkerRequest, progre
   const { payload } = request;
   let stream: ReadableStream<Uint8Array>;
   let total: number | undefined;
+  let declaredAlphabet = request.declaredAlphabet;
   if (payload.kind === "file") {
     total = payload.file.size;
     // Fixed slices also work in browsers whose Blob.stream() uses tiny chunks.
@@ -45,6 +46,7 @@ export async function readAlignmentStream(request: MsaInputWorkerRequest, progre
       return adaptServerAlignment(data);
     }
     if (!response.body) throw new MsaInputError("INPUT_EMPTY");
+    if (response.headers.get("X-EasyMSA-Alphabet") === "protein") declaredAlphabet = "protein";
     stream = response.body;
     // Content-Length describes compressed bytes when Content-Encoding is set.
     if (!response.headers.get("content-encoding")) total = Number(response.headers.get("content-length")) || undefined;
@@ -114,7 +116,7 @@ export async function readAlignmentStream(request: MsaInputWorkerRequest, progre
   const sourceKey = alignmentSha256 ? `sha256:${alignmentSha256}` : canonicalAlignmentSourceKey(sequences);
   const descriptor = buildAlignmentDescriptor(sequences, {
     sourceKind: request.sourceKind, sourceName: request.sourceName, sourceKey,
-    declaredAlphabet: request.declaredAlphabet, alignmentSha256,
+    declaredAlphabet, alignmentSha256,
     rawSha256: rawHash && alignmentSha256 ? bytesToHex(rawHash.digest()) : undefined
   });
   if (hadDot) {

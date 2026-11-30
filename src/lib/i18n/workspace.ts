@@ -18,7 +18,7 @@ export const workspaceText = {
     inputHelp: "支持 FASTA 及压缩文件。", saved: "本标签页内保留草稿",
     returnTo: "继续之前的工作", submit: "继续提交任务", realign: "继续重比对", result: "返回比对结果", viewer: "回到查看器", job: "返回任务进度",
     example: "返回示例结果", loadedViewer: "示例已载入", localOnly: "在浏览器中查看，无需提交任务。",
-    compactIntro: "上传或粘贴 DNA / RNA 序列，开始比对。", newInput: "更换输入",
+    compactIntro: "选择序列类型，上传或粘贴 FASTA 开始比对。", newInput: "更换输入",
   },
   en: {
     input: "Sequence input", settings: "Job settings", summary: "Job summary", sample: "Load example",
@@ -39,6 +39,6 @@ export const workspaceText = {
     inputHelp: "FASTA and compressed files.", saved: "Draft kept in this tab",
     returnTo: "Continue your work", submit: "Continue submission", realign: "Continue realignment", result: "Back to results", viewer: "Back to viewer", job: "Back to job status",
     example: "Back to example results", loadedViewer: "Example loaded", localOnly: "Explore in your browser. No job submission needed.",
-    compactIntro: "Upload or paste DNA / RNA sequences to start alignment.", newInput: "Change input",
+    compactIntro: "Choose a sequence type, then upload or paste FASTA to start alignment.", newInput: "Change input",
   },
 } as const;

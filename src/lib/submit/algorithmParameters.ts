@@ -43,7 +43,7 @@ function parseInteger(value: string) {
 }
 
 export function validateAlgorithmParameters(
-  algorithm: AlignmentAlgorithm,
+  algorithm: AlignmentAlgorithm | "muscle5",
   draft: AlgorithmParameterDraft,
   maxThreadPerJob: number | null
 ): AlgorithmParameterValidation {

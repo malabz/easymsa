@@ -9,11 +9,12 @@ export type AlignmentAlgorithm =
   | "fmalign2_mafft"
   | "fmalign2_halign3";
 export type MafftMode = "auto" | "fast" | "localpair" | "globalpair";
+export type ProteinMode = "auto" | "align" | "super5";
 export type PreprocessMode = "audit" | "filter";
 
 export type AlgorithmParameters = {
   thread?: number;
-  mode?: MafftMode;
+  mode?: MafftMode | ProteinMode;
   maxiterate?: number;
   reorder?: boolean;
 };
@@ -28,7 +29,7 @@ export type CreateJobRequest = {
   fileName?: string;
   email?: string;
   language: Locale;
-  algorithm?: AlignmentAlgorithm;
+  algorithm?: AlignmentAlgorithm | "muscle5";
   algorithmParams?: AlgorithmParameters;
   preprocessMode?: PreprocessMode;
 };

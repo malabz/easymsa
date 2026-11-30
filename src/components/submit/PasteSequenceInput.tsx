@@ -2,22 +2,25 @@ import { CheckCircle2, Info } from "lucide-react";
 import { useMemo } from "react";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { MAX_FASTA_CHARACTERS } from "../../lib/utils/fasta";
-import { validateNucleotideSubmission, nucleotideMessage } from "../../lib/submit/nucleotideInput";
+import { validateSubmission, submissionIssueMessage } from "../../lib/submit/nucleotideInput";
+import { proteinText } from "../../lib/i18n/protein";
 import { Button } from "../common/Button";
 
 export function PasteSequenceInput({
   value,
+  protein = false,
   onChange,
   onLoadExample
 }: {
   value: string;
+  protein?: boolean;
   onChange: (value: string) => void;
   onLoadExample?: () => void;
 }) {
   const { dictionary: d, locale } = useLanguage();
-  const validation = useMemo(() => validateNucleotideSubmission(value), [value]);
+  const validation = useMemo(() => validateSubmission(value, protein), [value, protein]);
   const hasContent = value.trim().length > 0;
-  const invalidMessage = validation.invalid ? nucleotideMessage(validation.invalid, locale) : validation.characterCount > MAX_FASTA_CHARACTERS
+  const invalidMessage = validation.invalid ? submissionIssueMessage(validation.invalid, locale, protein) : validation.characterCount > MAX_FASTA_CHARACTERS
     ? d.submit.pasteTooLong : d.submit.pasteInvalid;
 
   const statsText = d.submit.pasteStats
@@ -45,11 +48,11 @@ export function PasteSequenceInput({
         aria-describedby="pastedSequence-status"
         aria-invalid={hasContent && !validation.valid}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={d.submit.pastePlaceholder}
+        placeholder={protein ? ">protein_1\nMPEPTIDE\n>protein_2\nMPTIDE" : d.submit.pastePlaceholder}
         spellCheck={false}
         value={value}
       />
-      <p className="text-sm text-slate-600">{locale === "zh" ? "仅支持 DNA / RNA：A C G T U R Y S W K M B D H V N；可含缺口（-、.），大小写均可。" : "DNA / RNA only: A C G T U R Y S W K M B D H V N; gaps (-, .) and lowercase are accepted."}</p>
+      <p className="text-sm text-slate-600">{protein ? proteinText[locale].alphabet : locale === "zh" ? "仅支持 DNA / RNA：A C G T U R Y S W K M B D H V N；可含缺口（-、.），大小写均可。" : "DNA / RNA only: A C G T U R Y S W K M B D H V N; gaps (-, .) and lowercase are accepted."}</p>
       <div
         aria-live="polite"
         className="rounded-md border border-slate-200 bg-white/55 px-3 py-2 text-sm leading-6 text-slate-600"

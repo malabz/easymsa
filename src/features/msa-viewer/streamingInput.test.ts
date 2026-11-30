@@ -11,6 +11,17 @@ const request = (text: string): MsaInputWorkerRequest => ({ protocolVersion: MSA
   type: "parse", requestId: 1, sourceName: "test.fasta", sourceKind: "local-file",
   payload: {kind: "file", file: new File([text], "test.fasta")} });
 describe("streaming input", () => {
+  it("honors declared job proteins even when every residue is also a DNA base", async () => {
+    const rows = [{id:"a", sequence:"ACGT"}, {id:"b", sequence:"A-GT"}];
+    const mock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(">a\nACGT\n>b\nA-GT\n", {headers: {"X-EasyMSA-Alphabet":"protein"}}));
+    const job = await readAlignmentStream({...request(""), sourceKind:"job", payload:{kind:"url", url:"https://example.test/protein"}});
+    expect(mock).toHaveBeenCalledOnce();
+    expect(job.descriptor).toMatchObject({alphabet:"protein", alphabetConfidence:"declared"});
+    const legacy = await adaptServerAlignment({jobId:"p", sequences:rows, sequenceCount:2, alignmentLength:4, truncated:false, alphabet:"protein"});
+    expect(legacy.descriptor?.alphabet).toBe("protein");
+    expect(job.sequences.map(row=>row.sequence)).toEqual(legacy.sequences.map(row=>row.sequence));
+  });
   const legacyRequest = (): MsaInputWorkerRequest => ({...request(""), sourceKind:"job", sourceName:"legacy-job",
     payload:{kind:"url", url:"https://example.test/alignment/fasta?stage=initial", legacyUrl:"https://example.test/alignment?stage=initial"}});
 

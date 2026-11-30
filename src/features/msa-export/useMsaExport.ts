@@ -165,9 +165,9 @@ export function useMsaExport(
           includeConsensus: false,
           includeLogo: false,
           includeConservation: false,
-          includeLegend: false
+          includeLegend: alignment.descriptor?.alphabet === "protein" && options.includeLegend
         },
-    [options, scientificLayersEnabled]
+    [options, scientificLayersEnabled, alignment.descriptor?.alphabet]
   );
 
   const layout = useMemo(() => {

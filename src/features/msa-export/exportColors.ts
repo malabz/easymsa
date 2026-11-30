@@ -1,5 +1,4 @@
-/** `neutral` is a render-only palette for protein, unknown, and raw-unequal input. */
-export type MSAColorScheme = "nucleotide" | "purinePyrimidine" | "conservation" | "neutral";
+export type MSAColorScheme = "nucleotide" | "purinePyrimidine" | "conservation" | "neutral" | "protein";
 
 export type ConservationColorContext = {
   dominantBase?: string;
@@ -49,6 +48,18 @@ function style(background: string, text: string, border: string): MsaCellColorSt
   return { background, text, border };
 }
 
+// One palette supplies DOM, Canvas, minimap, and image exports.
+export const proteinGroups = [
+  { key: "hydrophobic", residues: "AVILMFWY", className: "bg-sky-100 text-sky-900 border-sky-200", style: style(COLORS.sky100, COLORS.sky900, COLORS.sky200) },
+  { key: "polar", residues: "STNQC", className: "bg-emerald-100 text-emerald-900 border-emerald-200", style: style(COLORS.emerald100, COLORS.emerald900, COLORS.emerald200) },
+  { key: "acidic", residues: "DE", className: "bg-rose-100 text-rose-900 border-rose-200", style: style(COLORS.rose100, COLORS.rose900, COLORS.rose200) },
+  { key: "basic", residues: "KRH", className: "bg-indigo-100 text-indigo-900 border-indigo-200", style: style(COLORS.indigo100, COLORS.indigo900, COLORS.indigo200) },
+  { key: "special", residues: "GP", className: "bg-amber-100 text-amber-900 border-amber-200", style: style(COLORS.amber100, COLORS.amber900, COLORS.amber200) },
+  { key: "other", residues: "BJOUXZ*", className: "bg-slate-100 text-slate-800 border-slate-200", style: style(COLORS.slate100, COLORS.slate800, COLORS.slate200) }
+] as const;
+const proteinByLetter = new Map(proteinGroups.flatMap(group => [...group.residues].map(r => [r, group] as const)));
+const gapStyle = style(COLORS.zinc100, COLORS.zinc500, COLORS.zinc200);
+
 function baseStyle(base: string): MsaCellColorStyle {
   switch (base.toUpperCase()) {
     case "A":
@@ -95,6 +106,7 @@ export function msaCellColorStyle(
     return style(COLORS.transparent, COLORS.transparent, COLORS.transparent);
   }
 
+  if (scheme === "protein") return normalizedBase === "-" ? gapStyle : (proteinByLetter.get(normalizedBase) ?? proteinGroups[5]).style;
   if (scheme === "neutral") {
     return normalizedBase === "-"
       ? style(COLORS.zinc100, COLORS.zinc500, COLORS.zinc200)
@@ -145,6 +157,7 @@ export function msaCellColorClass(
     return "bg-transparent text-transparent border-transparent";
   }
 
+  if (scheme === "protein") return normalizedBase === "-" ? baseClass("-") : (proteinByLetter.get(normalizedBase) ?? proteinGroups[5]).className;
   if (scheme === "neutral") {
     return normalizedBase === "-"
       ? "bg-zinc-100 text-zinc-500 border-zinc-200"
@@ -193,6 +206,7 @@ export function legendColorStyles(
     gapEmpty: string;
   }
 ) {
+  if (scheme === "protein") return [...proteinGroups.map(group => ({ label: group.residues, style: group.style })), { label: "-", style: gapStyle }];
   if (scheme === "neutral") {
     return [
       { label: "Residue", style: msaCellColorStyle("X", scheme) },

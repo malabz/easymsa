@@ -448,6 +448,7 @@ const zh = { viewerWorkflow: viewerWorkflowZh,
         strictness: "严格度",
         unavailable: "该任务没有提供完整的预处理计数，已保留可用的配置数据。",
         values: {
+          protein: "氨基酸输入检查",
           audit: "检查模式",
           filter: "过滤",
           strict: "严格",
@@ -724,7 +725,7 @@ const zh = { viewerWorkflow: viewerWorkflowZh,
         neutralTitle: "仅浏览序列",
         neutralDescription: "可浏览、搜索名称和下载原始 FASTA；此输入不提供核酸统计。",
         neutralReasons: {
-          protein: "当前为蛋白质序列，仅支持浏览。",
+          protein: "当前按氨基酸类别着色。可查看序列、定位列并导出选区。",
           unknown: "无法识别序列类型，仅支持浏览。",
           rawUnequal: "序列长度不一致，当前按原始序列显示。",
           invalidSymbols: "输入含非法字符；请修正输入后再运行核酸分析。"
@@ -1428,6 +1429,7 @@ const en: typeof zh = {
         strictness: "Strictness",
         unavailable: "Complete preprocessing counts were not provided for this task; available configuration is still shown.",
         values: {
+          protein: "Protein input check",
           audit: "Check mode",
           filter: "Filter mode",
           strict: "Strict",
@@ -1704,7 +1706,7 @@ const en: typeof zh = {
         neutralTitle: "Sequence browsing only",
         neutralDescription: "Browse sequences, search names and download the original FASTA. Nucleotide statistics are unavailable for this input.",
         neutralReasons: {
-          protein: "Protein sequences are available for browsing only.",
+          protein: "Residues are colored by amino acid class. Browse sequences, jump to a column, or export a selection.",
           unknown: "The sequence type is unidentified. Browsing is available; nucleotide statistics are not.",
           rawUnequal: "Sequences have unequal lengths and are shown as raw sequences.",
           invalidSymbols: "The input contains invalid symbols. Correct the input before running nucleotide analysis."

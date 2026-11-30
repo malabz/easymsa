@@ -16,6 +16,7 @@ const safeSequenceText = z.string().refine(
 export const ServerAlignmentPayloadSchema = z.object({
   jobId: z.string().trim().min(1),
   truncated: z.boolean(),
+  alphabet: z.literal("protein").optional(),
   sequenceCount: z.number().int().nonnegative().nullable(),
   alignmentLength: z.number().int().nonnegative().nullable(),
   sequences: z.array(z.object({
@@ -63,6 +64,7 @@ export async function adaptServerAlignment(
   const descriptor = buildAlignmentDescriptor(sequences, {
     sourceKind: "job",
     sourceName: payload.jobId,
+    declaredAlphabet: payload.alphabet,
     sourceKey,
     alignmentSha256,
     declaredDimensions: {

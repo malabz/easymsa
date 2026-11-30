@@ -110,7 +110,7 @@ export function ResultOverview({ summary, alignment, alignmentPending, alignment
     {state === "loading" && <p className="overview-analysis-message" role="status">{t.science.calculating}</p>}
     {state === "error" && <p className="overview-analysis-message text-amber-800" role="status">{t.science.failed}</p>}
     {state === "truncated" && <p className="overview-analysis-message text-amber-800" role="status">{t.science.truncated}</p>}
-    {state === "neutral" && <p className="overview-analysis-message" role="status">{d.results.viewer.neutralTitle} · {d.results.viewer.neutralDescription}</p>}
+    {state === "neutral" && <p className="overview-analysis-message" role="status">{descriptor?.alphabet === "protein" ? d.results.viewer.scienceV2.neutralReasons.protein : `${d.results.viewer.neutralTitle} · ${d.results.viewer.neutralDescription}`}</p>}
     {state === "empty" && (onLoadAlignment ? <div className="overview-analysis-message">
       <button type="button" className="work-link" onClick={onLoadAlignment}>
         {locale === "zh" ? "加载详细统计与质量图" : "Load detailed statistics and quality plots"}

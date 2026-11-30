@@ -33,6 +33,7 @@ export function ViewerPage() {
   const { cancel: cancelInput, processInput, progress } = useAlignmentInput();
   const [pastedFasta, setPastedFasta] = useDraftState("viewer:paste", "");
   const [inputMethod, setInputMethod] = useDraftState<InputMethod>("viewer:input-method", "paste");
+  const [protein, setProtein] = useDraftState("viewer:protein", false);
   const [sourceName, setSourceName] = useDraftState("viewer:name", d.viewerPage.uploadedSource);
   const [alignment, setAlignment] = useDraftState<MSAResult | null>("viewer:alignment", null);
   const hasAlignment = alignment !== null;
@@ -131,7 +132,7 @@ export function ViewerPage() {
         {
           sourceKind: "local-file",
           sourceName: file.name,
-          declaredAlphabet: declaredAlphabetForFileName(file.name),
+          declaredAlphabet: protein ? "protein" : declaredAlphabetForFileName(file.name),
           payload: { kind: "file", file }
         }
       );
@@ -148,6 +149,7 @@ export function ViewerPage() {
     loadGenerationRef.current = generation;
     void loadFasta(generation, d.viewerPage.pastedSource, {
       sourceKind: "pasted",
+      declaredAlphabet: protein ? "protein" : undefined,
       sourceName: d.viewerPage.pastedSource,
       payload: { kind: "text", text: pastedFasta }
     });
@@ -189,6 +191,14 @@ export function ViewerPage() {
         </button>
       </div>
       {progress && <p role="status" className="work-hint" data-msa-input-progress={progress.stage}>{locale === "zh" ? ({reading:"正在读取文件…",parsing:"正在解析序列…",preparing:"正在准备显示…"}[progress.stage]) : ({reading:"Reading alignment…",parsing:"Parsing sequences…",preparing:"Preparing viewer…"}[progress.stage])}{progress.bytes > 0 && ' ' + (progress.bytes / 1048576).toFixed(1) + ' MB'} <button type="button" className="work-link" onClick={cancelInput}>{locale === "zh" ? "取消" : "Cancel"}</button></p>}
+      <label className="mb-3 flex items-center gap-2 text-sm text-slate-700">
+        {locale === "zh" ? "序列类型" : "Sequence type"}
+        <select className="rounded border border-slate-300 bg-white px-2 py-1" value={protein ? "protein" : "auto"}
+          disabled={Boolean(progress) || examplePending} onChange={event => setProtein(event.target.value === "protein")}>
+          <option value="auto">{locale === "zh" ? "自动识别" : "Detect automatically"}</option>
+          <option value="protein">{locale === "zh" ? "蛋白质" : "Protein"}</option>
+        </select>
+      </label>
       <InputMethodTabs value={inputMethod} onChange={setInputMethod} />
       <div className="mt-4 space-y-4">
         <div id="input-panel-upload" role="tabpanel" aria-labelledby="input-tab-upload" hidden={inputMethod !== "upload"}>

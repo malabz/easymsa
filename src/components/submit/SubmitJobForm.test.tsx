@@ -11,7 +11,7 @@ vi.mock('../../lib/api/jobs', () => ({ createJob: mocks.submit }));
 vi.mock('../../lib/examples', () => ({ loadExampleInput: mocks.load }));
 vi.mock('../../lib/query/useServiceHealth', () => ({ useServiceHealth: () => ({
   isPending: false, isError: false, data: { coreReady: true, acceptingJobs: true, maxThreadPerJob: 3,
-    algorithms: {}, realignment: { enabled: true, available: true, maxSequences: 2000, maxColumns: 30000, maxCells: 1000000 } }
+    algorithms: { muscle5: true }, realignment: { enabled: true, available: true, maxSequences: 2000, maxColumns: 30000, maxCells: 1000000 } }
 }) }));
 import { SubmitJobForm } from './SubmitJobForm';
 const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
@@ -39,6 +39,35 @@ async function validInput() {
   await user.type(screen.getByLabelText('FASTA sequences'), '>a\nACGT\n>b\nACGA\n');
   return user;
 }
+it("keeps nucleotide and protein inputs separate and sends only protein options", async () => {
+  show();
+  const user = await validInput();
+  const nucleotide = screen.getByRole("tab", { name: "Nucleotide DNA / RNA" });
+  const protein = screen.getByRole("tab", { name: "Protein" });
+  expect(nucleotide).toHaveAttribute("aria-selected", "true");
+  await user.click(protein);
+  expect(screen.getByText(/has not been peer reviewed/)).toBeVisible();
+  expect(screen.getByRole("link", {name: "View source on GitHub"})).toHaveAttribute("href", "https://github.com/pinglu-zhang/MUSCLE5");
+  const modes = screen.getByLabelText("MUSCLE5 alignment mode");
+  expect(modes).toHaveValue("auto");
+  expect(screen.queryByRole("checkbox", { name: "Realign after alignment" })).toBeNull();
+  const paste = screen.getByLabelText("FASTA sequences");
+  expect(paste).toHaveValue("");
+  fireEvent.change(paste, { target: { value: ">x\nmPE\n>y\nQ*" } });
+  expect(screen.getByText(/Protein sequence 2.*position 2/)).toBeVisible();
+  expect(submitButton()).toBeDisabled();
+  const raw = ">x\nmPEBJOUXZ\n>y\nQ-P.E";
+  fireEvent.change(paste, { target: { value: raw } });
+  await user.selectOptions(modes, "super5");
+  await user.click(nucleotide);
+  expect(paste).toHaveValue(">a\nACGT\n>b\nACGA\n");
+  await user.click(protein);
+  expect(paste).toHaveValue(raw);
+  await user.click(submitButton());
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
+    algorithm: "muscle5", algorithmParams: {mode: "super5"}, pastedSequence: raw, realignEnabled: false
+  })));
+});
 it('suggests a name on focus and preserves edited names', async () => {
   show(); const user = userEvent.setup(); const name = screen.getByLabelText('Job name');
   fireEvent.focus(name);

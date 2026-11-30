@@ -29,7 +29,9 @@ import type {
   PreprocessMode
 } from "../../lib/types/job";
 import { MAX_FASTA_CHARACTERS } from "../../lib/utils/fasta";
-import { validateNucleotideSubmission, canCheckInputFile, nucleotideMessage } from "../../lib/submit/nucleotideInput";
+import { validateSubmission, canCheckInputFile, submissionIssueMessage } from "../../lib/submit/nucleotideInput";
+import { muscleProject, proteinText } from "../../lib/i18n/protein";
+import type { ProteinMode } from "../../lib/types/job";
 import { EasyMsaApiError } from "../../lib/api/client";
 import { validateInputFile } from "../../lib/utils/fileValidation";
 import { Button } from "../common/Button";
@@ -61,6 +63,9 @@ export function SubmitJobForm() {
   const { dictionary: d, locale } = useLanguage();
   const navigate = useNavigate();
   const t = workspaceText[locale];
+  const p = proteinText[locale];
+  const [protein, setProtein] = useDraftState("submit:protein", false);
+  const [proteinMode, setProteinMode] = useDraftState<ProteinMode>("submit:proteinMode", "auto");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [preprocessMode, setPreprocessMode] = useDraftState<PreprocessMode>("submit:advanced:preprocess", "audit");
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -68,31 +73,40 @@ export function SubmitJobForm() {
   const [exampleSnapshot, setExampleSnapshot] = useDraftState<ExampleSnapshot | null>("submit:exampleSnapshot", null);
   const [exampleUndone, setExampleUndone] = useState(false);
   const [examplePending, setExamplePending] = useState(false);
-  const [inputMethod, setInputMethod] = useDraftState<InputMethod>("submit:inputMethod", "paste");
+  const nucleotideMethod = useDraftState<InputMethod>("submit:inputMethod", "paste");
+  const proteinMethod = useDraftState<InputMethod>("submit:proteinMethod", "paste");
+  const [inputMethod, setInputMethod] = protein ? proteinMethod : nucleotideMethod;
   const [realignEnabled, setRealignEnabled] = useDraftState("submit:realignEnabled", false);
   const [realignPattern, setRealignPattern] = useDraftState<1 | 2>("submit:realignPattern", 1);
   const [algorithm, setAlgorithm] = useDraftState<AlignmentAlgorithm>("submit:algorithm", "auto");
-  const [algorithmParameterDraft, setAlgorithmParameterDraft] =
+  const nucleotideParameters =
     useDraftState<AlgorithmParameterDraft>("submit:params", { ...DEFAULT_ALGORITHM_PARAMETER_DRAFT });
+  const proteinParameters =
+    useDraftState<AlgorithmParameterDraft>("submit:proteinParams", { ...DEFAULT_ALGORITHM_PARAMETER_DRAFT });
+  const [algorithmParameterDraft, setAlgorithmParameterDraft] = protein ? proteinParameters : nucleotideParameters;
   const [algorithmParameterError, setAlgorithmParameterError] = useState<{
     field: "thread" | "mafftMaxiterate";
     error: AlgorithmParameterError;
   } | null>(null);
-  const [pastedSequence, setPastedSequence] = useDraftState("submit:paste", "");
-  const [file, setFile] = useDraftState<File | null>("submit:file", null);
-  const [fileCheck, setFileCheck] = useState<{file:File; pending:boolean; message:string|null}|null>(null);
+  const nucleotidePaste = useDraftState("submit:paste", "");
+  const proteinPaste = useDraftState("submit:proteinPaste", "");
+  const [pastedSequence, setPastedSequence] = protein ? proteinPaste : nucleotidePaste;
+  const nucleotideFile = useDraftState<File | null>("submit:file", null);
+  const proteinFile = useDraftState<File | null>("submit:proteinFile", null);
+  const [file, setFile] = protein ? proteinFile : nucleotideFile;
+  const [fileCheck, setFileCheck] = useState<{file:File; protein:boolean; pending:boolean; message:string|null}|null>(null);
   useEffect(() => {
     let disposed = false;
     if (!file || !canCheckInputFile(file)) { setFileCheck(null); return; }
-    setFileCheck({file,pending:true,message:null});
+    setFileCheck({file,protein,pending:true,message:null});
     readInputText(file).then(text => {
       if (disposed) return;
-      const checked = validateNucleotideSubmission(text, Infinity);
-      setFileCheck({file,pending:false,message:checked.invalid ? nucleotideMessage(checked.invalid,locale) : checked.valid ? null : d.submit.pasteInvalid});
-    }).catch(() => { if (!disposed) setFileCheck({file,pending:false,message:locale === "zh" ? "无法读取文件，请重新选择。" : "Could not read the file. Select it again."}); });
+      const checked = validateSubmission(text, protein, Infinity);
+      setFileCheck({file,protein,pending:false,message:checked.invalid ? submissionIssueMessage(checked.invalid,locale,protein) : checked.valid ? null : d.submit.pasteInvalid});
+    }).catch(() => { if (!disposed) setFileCheck({file,protein,pending:false,message:locale === "zh" ? "无法读取文件，请重新选择。" : "Could not read the file. Select it again."}); });
     return () => { disposed = true; };
-  }, [file,locale,d.submit.pasteInvalid]);
-  useRememberWork("submit", Boolean(pastedSequence.trim() || file), { clearWhenDisabled: true });
+  }, [file,protein,locale,d.submit.pasteInvalid]);
+  useRememberWork("submit", Boolean(nucleotidePaste[0].trim() || proteinPaste[0].trim() || nucleotideFile[0] || proteinFile[0]), { clearWhenDisabled: true });
   const [formError, setFormError] = useState<"pasteTooLong" | "paste" | "upload" | "algorithmParams" | null>(null);
   const [requestError, setRequestError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -176,13 +190,13 @@ export function SubmitJobForm() {
     return availability === false;
   }
 
-  const selectedAlgorithmBlocked = algorithmUnavailable(algorithm);
+  const selectedAlgorithmBlocked = protein ? serviceHealth.data?.algorithms.muscle5 !== true : algorithmUnavailable(algorithm);
   const submissionBlocked =
     serviceHealth.isPending ||
     serviceHealth.isError ||
     serviceHealth.data?.coreReady === false ||
-    serviceHealth.data?.acceptingJobs === false ||
-    selectedAlgorithmBlocked || (realignEnabled && serviceHealth.data?.realignment?.enabled === true && !serviceHealth.data.realignment.available);
+    (!protein && serviceHealth.data?.acceptingJobs === false) ||
+    selectedAlgorithmBlocked || (!protein && realignEnabled && serviceHealth.data?.realignment?.enabled === true && !serviceHealth.data.realignment.available);
   const maxThreadPerJob = Math.min(8, serviceHealth.data?.maxThreadPerJob ?? 8);
 
   function handleAlgorithmParameterChange(value: AlgorithmParameterDraft) {
@@ -193,15 +207,25 @@ export function SubmitJobForm() {
 
   function handleMethodChange(method: InputMethod) {
     setInputMethod(method);
-    setExampleLoaded(false);
+    if (!protein) setExampleLoaded(false);
     setFormError(null);setRequestError(null);
+  }
+
+  function inputEdited() {
+    if (!protein) {
+      setExampleLoaded(false);
+      setExampleSnapshot(null);
+      setExampleUndone(false);
+    }
+    setFormError(null);
+    setRequestError(null);
   }
 
   async function onSubmit(values: FormValues) {
     if (submissionInFlight.current || submissionBlocked || examplePending) return;
     setFormError(null);setRequestError(null);
 
-    const fastaValidation = validateNucleotideSubmission(pastedSequence);
+    const fastaValidation = pasteValidation;
     const fileValidation = file ? validateInputFile(file, "alignment", locale) : null;
 
     if (inputMethod === "paste" && !fastaValidation.valid) {
@@ -213,13 +237,13 @@ export function SubmitJobForm() {
       setFormError("upload");
       return;
     }
-    if (inputMethod === "upload" && file && canCheckInputFile(file) && (fileCheck?.file !== file || fileCheck.pending || fileCheck.message)) {
-      if (fileCheck?.message) setRequestError(new EasyMsaApiError({code:"INPUT_VALIDATION",message:fileCheck.message}));
+    if (inputMethod === "upload" && file && canCheckInputFile(file) && (!checkedFile || checkedFile.pending || checkedFile.message)) {
+      if (checkedFile?.message) setRequestError(new EasyMsaApiError({code:"INPUT_VALIDATION",message:checkedFile.message}));
       return;
     }
 
     const parameterValidation = validateAlgorithmParameters(
-      algorithm,
+      protein ? "muscle5" : algorithm,
       algorithmParameterDraft,
       maxThreadPerJob
     );
@@ -234,7 +258,7 @@ export function SubmitJobForm() {
       setSubmitting(true);
       const response = await createJob({
         jobName: values.jobName.trim(),
-        realignEnabled: realignEnabled && serviceHealth.data?.realignment?.enabled,
+        realignEnabled: !protein && realignEnabled && serviceHealth.data?.realignment?.enabled,
         realignPattern,
         inputMethod,
         pastedSequence: inputMethod === "paste" ? pastedSequence : undefined,
@@ -242,9 +266,9 @@ export function SubmitJobForm() {
         fileName: inputMethod === "upload" ? file?.name : undefined,
         email: values.email.trim() || undefined,
         language: locale,
-        algorithm,
-        algorithmParams: parameterValidation.params,
-        preprocessMode
+        algorithm: protein ? "muscle5" : algorithm,
+        algorithmParams: protein ? { ...parameterValidation.params, mode: proteinMode } : parameterValidation.params,
+        preprocessMode: protein ? "audit" : preprocessMode
       });
 
       clearDraft("submit");
@@ -262,16 +286,17 @@ export function SubmitJobForm() {
     }
   }
 
-  const pasteValidation = useMemo(() => validateNucleotideSubmission(pastedSequence), [pastedSequence]);
+  const pasteValidation = useMemo(() => validateSubmission(pastedSequence, protein), [pastedSequence, protein]);
+  const checkedFile = fileCheck?.file === file && fileCheck?.protein === protein ? fileCheck : null;
   const sequenceCount = pasteValidation.sequenceCount;
-  const validInput = inputMethod === "paste" ? pasteValidation.valid : Boolean(file && validateInputFile(file, "alignment", locale).valid && (!canCheckInputFile(file) || fileCheck?.file === file && !fileCheck.pending && !fileCheck.message));
+  const validInput = inputMethod === "paste" ? pasteValidation.valid : Boolean(file && validateInputFile(file, "alignment", locale).valid && (!canCheckInputFile(file) || checkedFile && !checkedFile.pending && !checkedFile.message));
   const name = watch("jobName");
   const email = watch("email");
   const hasDraft = Boolean(file || pastedSequence.trim() || name.trim() || email.trim() || algorithm !== "auto" || realignEnabled || preprocessMode !== "audit" || Object.keys(algorithmParameterDraft).some(key => algorithmParameterDraft[key as keyof AlgorithmParameterDraft] !== DEFAULT_ALGORITHM_PARAMETER_DRAFT[key as keyof AlgorithmParameterDraft]));
   const formErrorMessage = formError === "pasteTooLong" ? d.submit.pasteTooLong : formError ? d.submit.errors[formError] : null;
   const summaryInput = inputMethod === "upload" ? file?.name || t.inputPending
     : pastedSequence.trim() ? `${sequenceCount} ${t.pasteReady}` : t.inputPending;
-  const customParameters = Boolean(algorithmParameterDraft.thread.trim()) || (algorithm === "mafft" && (
+  const customParameters = Boolean(algorithmParameterDraft.thread.trim()) || (!protein && algorithm === "mafft" && (
     algorithmParameterDraft.mafftMode !== "auto" || Boolean(algorithmParameterDraft.mafftMaxiterate.trim()) || algorithmParameterDraft.mafftReorder));
   const parameterSummary = customParameters ? t.customParameters : t.defaultParameters;
   const preprocessSummary = preprocessMode === "audit" ? t.retainSequences : t.filterSequences;
@@ -283,28 +308,49 @@ export function SubmitJobForm() {
       if (!getValues("jobName").trim()) setValue("jobName", defaultJobName(namePrefix));
       return handleSubmit(onSubmit, invalid => revealSetting(invalid.jobName ? "jobName" : "email"))(event);
     }} noValidate aria-busy={submitting || examplePending}>
-      <fieldset disabled={submitting || examplePending} className="work-grid">
+      <div role="tablist" aria-label={p.type} className="flex gap-1 border-b border-slate-200">
+        {([false, true] as const).map(isProtein => {
+          const id = isProtein ? "protein" : "nucleotide";
+          const selected = protein === isProtein;
+          return <button key={id} id={`sequence-tab-${id}`} type="button" role="tab" aria-selected={selected}
+            aria-controls="sequence-form" tabIndex={selected ? 0 : -1} disabled={submitting || examplePending}
+            className={`border-b-2 px-4 py-2 text-sm font-semibold ${selected ? "border-teal-700 text-teal-800" : "border-transparent text-slate-600"}`}
+            onClick={() => { setProtein(isProtein); setFormError(null); setRequestError(null); setAlgorithmParameterError(null); }}
+            onKeyDown={event => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === "Home" ? false : event.key === "End" ? true : !isProtein;
+              const target = document.getElementById(`sequence-tab-${next ? "protein" : "nucleotide"}`);
+              target?.click(); target?.focus();
+            }}>{isProtein ? p.protein : p.nucleotide}</button>;
+        })}
+      </div>
+      <fieldset id="sequence-form" role="tabpanel" aria-labelledby={`sequence-tab-${protein ? "protein" : "nucleotide"}`} disabled={submitting || examplePending} className="work-grid">
         <legend className="sr-only">{d.submit.title}</legend>
         <div className="work-input">
           <div className="work-input-heading">
             <h2>{t.input}</h2>
-            <ExampleInputLoader kind="alignment" disabled={submitting || examplePending} hasInput={hasDraft}
+            {!protein && <ExampleInputLoader kind="alignment" disabled={submitting || examplePending} hasInput={hasDraft}
               label={t.sampleWithSettings} confirmationMessage={hasDraft ? t.exampleSettingsNotice : undefined} confirmLabel={t.applyExample}
-              onLoad={loadExample} onPendingChange={setExamplePending} />
+              onLoad={loadExample} onPendingChange={setExamplePending} />}
           </div>
+          {protein && <div className="mb-4 border-l-2 border-red-600 bg-red-50 px-3 py-2 text-sm leading-6 text-red-800">
+            <p>{p.version} <a className="font-medium underline underline-offset-2" href={muscleProject} target="_blank" rel="noreferrer">{p.project}</a></p>
+          </div>}
           <InputMethodTabs value={inputMethod} onChange={handleMethodChange} />
           <div aria-labelledby="input-tab-paste" hidden={inputMethod !== "paste"} id="input-panel-paste" role="tabpanel">
             <div className="work-paste">
-              <PasteSequenceInput value={pastedSequence} onChange={value => { setPastedSequence(value); setExampleLoaded(false); setExampleSnapshot(null); setExampleUndone(false); setFormError(null);setRequestError(null); }} />
+              <PasteSequenceInput protein={protein} value={pastedSequence} onChange={value => { setPastedSequence(value); inputEdited(); }} />
             </div>
           </div>
           <div aria-labelledby="input-tab-upload" hidden={inputMethod !== "upload"} id="input-panel-upload" role="tabpanel">
             <FileUploadCard compact file={file} disabled={submitting || examplePending}
-              onChange={value => { setFile(value); setExampleLoaded(false); setExampleSnapshot(null); setExampleUndone(false); setFormError(null);setRequestError(null); }} />
-            {file && canCheckInputFile(file) && <p className={fileCheck?.message ? "work-error" : "work-hint"} role="status">{fileCheck?.file !== file || fileCheck.pending ? (locale === "zh" ? "正在检查核酸字符…" : "Checking nucleotides…") : fileCheck.message ?? (locale === "zh" ? "核酸字符检查通过；服务器仍会验证完整输入。" : "Nucleotide check passed; the server will validate the complete input.")}</p>}
-            {file && !canCheckInputFile(file) && <p className="work-hint">{locale === "zh" ? "压缩文件和较大文件会在服务器受限解压后检查核酸字符；非法输入不会进入比对队列。" : "Compressed and larger files are validated on the server after bounded extraction; invalid input will not enter the alignment queue."}</p>}
+              onChange={value => { setFile(value); inputEdited(); }} />
+            {protein && <p className="work-hint">{p.alphabet}</p>}
+            {file && canCheckInputFile(file) && <p className={checkedFile?.message ? "work-error" : "work-hint"} role="status">{!checkedFile || checkedFile.pending ? (protein ? p.checking : locale === "zh" ? "正在检查核酸字符…" : "Checking nucleotides…") : checkedFile.message ?? (protein ? p.valid : locale === "zh" ? "核酸字符检查通过；服务器仍会验证完整输入。" : "Nucleotide check passed; the server will validate the complete input.")}</p>}
+            {file && !canCheckInputFile(file) && <p className="work-hint">{protein ? p.serverCheck : locale === "zh" ? "压缩文件和较大文件会在服务器受限解压后检查核酸字符；非法输入不会进入比对队列。" : "Compressed and larger files are validated on the server after bounded extraction; invalid input will not enter the alignment queue."}</p>}
           </div>
-          {exampleLoaded && (inputMethod === "paste" ? pasteValidation.valid : !!file) && <div className="work-feedback submission-example-feedback" role="status">
+          {!protein && exampleLoaded && (inputMethod === "paste" ? pasteValidation.valid : !!file) && <div className="work-feedback submission-example-feedback" role="status">
             <CheckCircle2 size={16} aria-hidden="true" />
             <div><strong>{t.exampleLoaded}</strong><p>{t.exampleSettingsApplied}</p>
               <div className="submission-example-actions"><Link to="/examples/alignment-small">{t.exampleResult}</Link>
@@ -312,43 +358,51 @@ export function SubmitJobForm() {
               </div>
             </div>
           </div>}
-          {exampleUndone && <p className="work-hint" role="status">{t.exampleUndone}</p>}
+          {!protein && exampleUndone && <p className="work-hint" role="status">{t.exampleUndone}</p>}
           <div className="submission-input-notes">
             <div className="submission-input-help">
               <Link className="work-link" to={HELP_LINKS.input}>{t.help}</Link>
             </div>
-            {preprocessMode === "filter" && <p className="submission-audit-note"><ShieldCheck size={14} aria-hidden="true" />{t.automaticFilter}</p>}
+            {!protein && preprocessMode === "filter" && <p className="submission-audit-note"><ShieldCheck size={14} aria-hidden="true" />{t.automaticFilter}</p>}
           </div>
         </div>
         <div className="work-settings" aria-label={t.settings} ref={settingsRef}>
           <h2 className="submission-settings-heading">{t.settings}</h2>
-          <div className="work-field">
+          {protein ? <div className="work-field">
+            <label className="work-label" htmlFor="protein-mode">{p.mode}</label>
+            <select className="work-control" id="protein-mode" aria-describedby="protein-mode-help" value={proteinMode}
+              onChange={event => setProteinMode(event.target.value as ProteinMode)}>
+              {(["auto", "align", "super5"] as const).map(mode => <option key={mode} value={mode}>{p[mode]}</option>)}
+            </select>
+            <p className="work-hint" id="protein-mode-help">{proteinMode === "auto" ? p.rule : proteinMode === "align" ? p.alignHelp : p.superHelp}</p>
+          </div> : <div className="work-field">
             <p id="alignmentAlgorithmLabel" className="work-label">{d.submit.algorithm}</p>
             <AlgorithmPicker compact value={algorithm} labelledBy="alignmentAlgorithmLabel" isDisabled={algorithmUnavailable}
               onChange={value => { setAlgorithm(value); setAlgorithmParameterError(null); setFormError(null);setRequestError(null); }} />
-          </div>
+          </div>}
           <div className="submission-metadata">
-            <TaskMetadataFields register={register} errors={errors} disabled={submitting || examplePending} onSuggestName={suggestName} />
+            <TaskMetadataFields register={register} errors={errors} disabled={submitting || examplePending} onSuggestName={suggestName}
+              namePlaceholder={protein ? (locale === "zh" ? "例如：蛋白质家族比对" : "e.g. Protein family alignment") : undefined} />
           </div>
           <details className="work-parameters" open={advancedOpen} onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
             <summary><span className="submission-advanced-label"><span><SlidersHorizontal size={15} aria-hidden="true" />{t.advanced}</span>
-              <small>{preprocessSummary} · {parameterSummary}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-            <div className="submission-preprocess work-field">
+              <small>{!protein && `${preprocessSummary} · `}{parameterSummary}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+            {!protein && <div className="submission-preprocess work-field">
               <label className="work-label" htmlFor="preprocessMode">{d.submit.preprocessMode}</label>
               <select className="work-control" id="preprocessMode" value={preprocessMode} onChange={event => setPreprocessMode(event.target.value as PreprocessMode)}>
                 <option value="audit">{d.submit.preprocessModes.audit}</option>
                 <option value="filter">{d.submit.preprocessModes.filter}</option>
               </select>
               <p className="work-hint">{preprocessMode === "audit" ? t.auditHint : t.filterHint}</p>
-            </div>
-            <AlgorithmParameterFields algorithm={algorithm} error={algorithmParameterError}
+            </div>}
+            <AlgorithmParameterFields algorithm={protein ? "muscle5" : algorithm} error={algorithmParameterError}
               maxThreadPerJob={maxThreadPerJob} value={algorithmParameterDraft} onChange={handleAlgorithmParameterChange}
-              onReset={() => { setPreprocessMode("audit"); setAlgorithmParameterDraft({ ...DEFAULT_ALGORITHM_PARAMETER_DRAFT }); setAlgorithmParameterError(null); setFormError(null);setRequestError(null); }} />
+              onReset={() => { if (!protein) setPreprocessMode("audit"); setAlgorithmParameterDraft({ ...DEFAULT_ALGORITHM_PARAMETER_DRAFT }); setAlgorithmParameterError(null); setFormError(null);setRequestError(null); }} />
           </details>
-          {serviceHealth.data?.realignment?.enabled && <RealignmentOptions limits={serviceHealth.data.realignment}
+          {!protein && serviceHealth.data?.realignment?.enabled && <RealignmentOptions limits={serviceHealth.data.realignment}
             enabled={realignEnabled} onEnabled={setRealignEnabled} pattern={realignPattern} onPattern={setRealignPattern}
             disabled={submitting || examplePending} unavailable={!serviceHealth.data.realignment.available} />}
-          {serviceHealth.data?.realignment?.enabled && <p className="pt-2 text-sm text-slate-600">{realignText[locale].fromSubmitHint}{" "}
+          {!protein && serviceHealth.data?.realignment?.enabled && <p className="pt-2 text-sm text-slate-600">{realignText[locale].fromSubmitHint}{" "}
             <Link className="whitespace-nowrap font-medium text-teal-800 underline underline-offset-2" to="/realign">{realignText[locale].fromSubmitLink}</Link></p>}
           {Boolean(formError || requestError) && <p id="submission-error" tabIndex={-1} className="work-error py-2" role="alert">{requestError ? apiErrorMessage(requestError, locale, d.submit.errors.submitFailed) : formErrorMessage}</p>}
           {selectedAlgorithmBlocked && <p className="text-sm text-amber-900 py-2" role="alert">{d.submit.selectedAlgorithmUnavailable}</p>}
@@ -359,13 +413,13 @@ export function SubmitJobForm() {
           <strong><FileText size={16} />{t.summary}</strong>
           <span className="max-w-64 truncate" data-ready={summaryInput !== t.inputPending} title={summaryInput}>{summaryInput}</span>
           <dl className="submission-summary-settings">
-            <div><dt>{t.summaryMethod}</dt><dd>{d.submit.algorithms[algorithm]}</dd></div>
-            <div><dt>{t.summaryPreprocess}</dt><dd>{preprocessSummary}</dd></div>
-            <div><dt>{t.summaryRefinement}</dt><dd>{refinementActive ? t.enabled : t.disabled}</dd></div>
+            <div><dt>{t.summaryMethod}</dt><dd>{protein ? `MUSCLE5 · ${p[proteinMode]}` : d.submit.algorithms[algorithm]}</dd></div>
+            {!protein && <div><dt>{t.summaryPreprocess}</dt><dd>{preprocessSummary}</dd></div>}
+            {!protein && <div><dt>{t.summaryRefinement}</dt><dd>{refinementActive ? t.enabled : t.disabled}</dd></div>}
             <div><dt className="sr-only">{t.summaryParameters}</dt><dd>{parameterSummary}</dd></div>
           </dl>
         </div>
-        <span className="work-hint">{locale === "zh" ? "仅支持 DNA / RNA" : "DNA / RNA only"}</span>
+        <span className="work-hint">{protein ? p.protein : locale === "zh" ? "仅支持 DNA / RNA" : "DNA / RNA only"}</span>
         <Button disabled={submitting || submissionBlocked || !validInput || examplePending} type="submit">
           {(submitting || examplePending) && <Loader2 className="h-4 w-4 animate-spin" />}
           {examplePending ? t.exampleLoading : submitting ? d.submit.submitting : d.common.submit}

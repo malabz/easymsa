@@ -143,7 +143,7 @@ describe("MSA viewer alignment model", () => {
     });
   });
 
-  it("records normalization, mixed T/U, and declared-alphabet warnings", () => {
+  it("accepts T and U as amino acids and retains genuine nucleotide warnings", () => {
     const mixed = buildAlignmentDescriptor(
       [{ id: "mixed", sequence: "A.TU" }],
       {
@@ -155,13 +155,11 @@ describe("MSA viewer alignment model", () => {
 
     expect(mixed.alphabet).toBe("protein");
     expect(mixed.alphabetConfidence).toBe("declared");
-    expect(mixed.warnings).toEqual(
-      expect.arrayContaining([
-        "mixed_t_u_alphabet",
-        "declared_alphabet_mismatch",
-        "dot_gap_normalized"
-      ])
-    );
+    expect(mixed.warnings).toEqual(["dot_gap_normalized"]);
+    const nucleotide = buildAlignmentDescriptor([{id:"row", sequence:"ACTU"}], {sourceKind:"pasted", sourceName:"mixed"});
+    expect(nucleotide.warnings).toContain("mixed_t_u_alphabet");
+    const mismatch = buildAlignmentDescriptor([{id:"row", sequence:"MELQ"}], {sourceKind:"pasted", sourceName:"mismatch", declaredAlphabet:"dna"});
+    expect(mismatch.warnings).toContain("declared_alphabet_mismatch");
   });
 
   it("resolves all, visible, and selected analysis scopes by rowKey", () => {

@@ -1,4 +1,6 @@
 import { refinementText } from "../../lib/i18n/refinements";
+import { proteinGroups, type MSAColorScheme } from "../msa-export/exportColors";
+import { proteinText } from "../../lib/i18n/protein";
 import { viewerText } from "../../lib/i18n/viewerWorkflow";
 import { matchesSequenceName, parseViewerPosition, type SequenceExportSnapshot, type ExportRows, type ExportColumns } from "./viewerWorkflowModel";
 import { SequenceExportDialog } from "./SequenceExportDialog";
@@ -282,7 +284,9 @@ export function MsaViewerRoot({
     descriptor.alignmentMode === "aligned" &&
     descriptor.alphabet !== "protein" &&
     descriptor.alphabet !== "unknown";
-  const renderColorScheme = canAnalyze ? state.colorScheme : "neutral" as const;
+  const isProtein = descriptor.alphabet === "protein";
+  const renderColorScheme: MSAColorScheme = isProtein ? "protein" : canAnalyze ? state.colorScheme : "neutral";
+  const browsingLabel = isProtein ? proteinText[locale].protein : d.results.viewer.scienceV2.neutralTitle;
   const rowRecords = useMemo(
     () => alignment.sequences.map((sequence, index) => ({
       sequence,
@@ -1156,8 +1160,8 @@ export function MsaViewerRoot({
       </div>{canAnalyze && <label className="block msa-panel-content">{w.statisticalScope}<select aria-label={w.statisticalScope} value={state.analysisScope} onChange={e => patchState({analysisScope:e.target.value as ViewerState["analysisScope"]})}>{(["all","visible","selected"] as const).map(scope=><option key={scope} value={scope} disabled={scope==="selected"&&!state.selectedRowKeys.size}>{d.results.viewer.stageTwo.analysisScopes[scope]}</option>)}</select><small className="sr-only">{w.scopeHint}</small></label>}<div id="msa-analysis-detail" role="tabpanel" aria-labelledby={qcPanelOpen?"msa-checks-tab":"msa-selection-tab"}>{qcPanelOpen?qcWorkspace:<>{inspector}{annotationContent}</>}</div></>}
   </div>;
   const liveStatus = state.selection
-    ? `${rowLabels.get(state.selection.rowKey) ?? state.selection.rowKey}; ${d.results.viewer.position} ${state.selection.position}; ${selectedReferencePosition ?? ""}; ${selectedBase || d.results.viewer.emptyCell}; ${canAnalyze ? d.results.viewer.stageTwo.analysisScopes[state.analysisScope] : d.results.viewer.scienceV2.neutralTitle}; ${rangeText}`
-    : `${mobile ? refinementText[locale].touchHint : d.results.viewer.noSelection}; ${canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]}; ${analysis.scopeRowCount}` : d.results.viewer.scienceV2.neutralTitle}`;
+    ? `${rowLabels.get(state.selection.rowKey) ?? state.selection.rowKey}; ${d.results.viewer.position} ${state.selection.position}; ${selectedReferencePosition ?? ""}; ${selectedBase || d.results.viewer.emptyCell}; ${canAnalyze ? d.results.viewer.stageTwo.analysisScopes[state.analysisScope] : browsingLabel}; ${rangeText}`
+    : `${mobile ? refinementText[locale].touchHint : d.results.viewer.noSelection}; ${canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]}; ${analysis.scopeRowCount}` : browsingLabel}`;
   const matrix = displayedSequences.length === 0 ? (
     <EmptyState message={d.results.viewer.noMatches} />
   ) : visiblePositions.length === 0 ? (
@@ -1234,7 +1238,7 @@ export function MsaViewerRoot({
         <span>{state.selection ? `${d.results.viewer.position} ${state.selection.position}` : locale === "zh" ? "未选择" : "No selection"}</span>
         {rangeText && state.selectedRange && (() => { const count = state.selectedRange.end - state.selectedRange.start + 1; return <span>{viewerText(count === 1 ? w.selectedIntervalSingle : w.selectedInterval,{start:state.selectedRange.start,end:state.selectedRange.end,count})}{state.columnFilter!=="all" && " · "+viewerText(w.currentlyShown,{count:lowerBoundVisibleIndex(visiblePositions,state.selectedRange.end+1)-lowerBoundVisibleIndex(visiblePositions,state.selectedRange.start)})}</span>; })()}
         {extraReference && <span>{viewerText(w.referenceExtra,{count:displayedSequences.length-1})}</span>}
-        <span>{canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]} · ${analysis.scopeRowCount}` : d.results.viewer.scienceV2.neutralTitle}</span>
+        <span>{canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]} · ${analysis.scopeRowCount}` : browsingLabel}</span>
         {state.viewport ? <span>{locale==='zh'?'行':'Rows'} {Math.min(displayedSequences.length,Math.floor((state.viewport?.scrollTop??0)/viewSettings.rowHeight)+1)}–{Math.min(displayedSequences.length,Math.ceil(((state.viewport?.scrollTop??0)+Math.max(0,(state.viewport?.clientHeight??0)-frozenHeight(activeTracks.length,canAnalyze&&state.showLogo,canAnalyze&&state.showConsensus,Boolean(analysis.motifColumnHitCounts))))/viewSettings.rowHeight))}/{displayedSequences.length} · {locale==='zh'?'列':'Columns'} {positionAt(visiblePositions,Math.floor((state.viewport?.scrollLeft??0)/(viewSettings.cellWidth+viewSettings.cellGap)))??1}–{positionAt(visiblePositions,Math.min(visiblePositions.length-1,Math.floor(((state.viewport?.scrollLeft??0)+Math.max(0,(state.viewport?.clientWidth??0)-viewSettings.labelWidth-24))/(viewSettings.cellWidth+viewSettings.cellGap))))??alignmentLength}/{alignmentLength}</span> : <span>{viewerText(w.retainedRows,{count:displayedSequences.length})} · {viewerText(w.columnsCount,{count:visiblePositions.length})}</span>}
         {(state.search || state.hiddenRowKeys.size > 0 || state.columnFilter !== "all") && <button type="button" className="text-teal-800 underline"
           onClick={() => { setNameFilterEnabled(false); dispatch({ type: "showAllRows" }); patchState({search: "", columnFilter: "all"}); }}>{locale === "zh" ? "清除筛选" : "Clear filters"}</button>}
@@ -1254,6 +1258,9 @@ export function MsaViewerRoot({
           <button type="button" disabled={!activeAnnotationTarget} title={!activeAnnotationTarget ? w.selectOneNote : undefined} onClick={addSelectionNote}>{w.addNote}</button></>}
         {displayUndo && <button type="button" onClick={undoDisplay}>{w.undoDisplay}</button>}
         {canAnalyze && (state.differenceMode && reference ? <DifferenceLegend compact/> : <span className="msa-inline-legend" aria-label={d.results.viewer.legend}>{legendItems(renderColorScheme,d.results.viewer.legendLabels).map(item=><span key={item.label} title={item.title}><i className={item.className}/>{item.label==='T / U' ? (descriptor.alphabet==='rna'?'U':'T') : item.label}</span>)}</span>)}
+        {isProtein && <span className="msa-inline-legend" aria-label={proteinText[locale].colors}>
+          {proteinGroups.map(group => <span key={group.key} title={group.residues}><i className={group.className}/>{proteinText[locale][group.key]}</span>)}
+        </span>}
         {state.lastHiddenRowKeys.length > 0 && <button type="button" onClick={() => dispatch({ type:"undoLastHide" })}>{d.results.viewer.stageTwo.undoHide}</button>}
         {(state.selection || state.selectedRowKeys.size > 0) && <button type="button" onClick={() => { dispatch({ type:"clearSelection" }); patchState({selectedRowKeys:new Set()}); }}>{d.results.viewer.clearSelection}</button>}
       </div>
@@ -1313,6 +1320,7 @@ export function MsaViewerRoot({
         statusBar={statusBar}
         workspaceLabel={canAnalyze
           ? (locale === "zh" ? "MSA 查看器" : "MSA viewer")
+          : isProtein ? (locale === "zh" ? "蛋白质比对查看器" : "Protein alignment viewer")
           : (locale === "zh" ? "MSA 中性矩阵浏览工作区" : "MSA neutral matrix browser")}
         {...(immersive
           ? {

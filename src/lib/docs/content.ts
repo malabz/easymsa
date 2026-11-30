@@ -80,7 +80,7 @@ const zh: DocsSection[] = [
             "items": [
               {
                 "title": "准备输入",
-                "body": "粘贴或上传至少两条 DNA / RNA 序列。"
+                "body": "默认比对 DNA / RNA。要比对蛋白质，请切换到“蛋白质”，粘贴或上传至少两条序列。"
               },
               {
                 "title": "提交比对",
@@ -154,6 +154,8 @@ const zh: DocsSection[] = [
             "type": "list",
             "items": [
               "在线比对至少需要两条序列。",
+              "蛋白质标签接受氨基酸字母 A–Z，包括 B、J、O、U、X、Z。已有缺口（- 或 .）不计入残基数，新比对会重新确定缺口位置。请先去掉终止符（*）。",
+              "蛋白质使用尚未经过同行评审的 MUSCLE5 加速版本。自动模式在超过 500 条，或超过 100 条且条数乘以总残基数超过 5,000 万时使用 super5，其余使用 align。也可手动指定模式。任务页会显示实际执行的模式。",
               "每条记录的第一行必须以 > 开头，后面的文本作为序列名称。",
               "序列可以分成多行；提交时会连接为一条连续序列。",
               "建议使用唯一且简短的序列名称，便于搜索、设为对照序列和导出。"
@@ -557,7 +559,7 @@ const zh: DocsSection[] = [
         "blocks": [
           {
             "type": "paragraph",
-            "text": "等长核酸序列可进行统计分析。蛋白质、无法识别类型或长度不一致的输入仅供浏览。同名序列作为独立记录保留。"
+            "text": "等长核酸序列可进行统计分析。蛋白质按氨基酸类别着色，可定位残基、选择行列并导出。查看本地蛋白质时，.faa 文件会自动识别；若 FASTA 中的字母也可能是核酸，可在打开前手动选择“蛋白质”。同名序列作为独立记录保留。"
           }
         ]
       }
@@ -802,7 +804,7 @@ const en: DocsSection[] = [
             "items": [
               {
                 "title": "Prepare sequences",
-                "body": "Paste or upload at least two DNA / RNA sequences."
+                "body": "DNA / RNA is selected initially. For proteins, select the Protein tab and paste or upload at least two sequences."
               },
               {
                 "title": "Submit alignment",
@@ -876,6 +878,8 @@ const en: DocsSection[] = [
             "type": "list",
             "items": [
               "Online alignment requires at least two sequences.",
+              "The Protein tab accepts amino acid letters A–Z, including B, J, O, U, X and Z. Existing gaps (- or .) are excluded from the residue count and realigned. Remove stop markers (*) first.",
+              "Protein alignment uses an accelerated version of MUSCLE5 that has not been peer reviewed. Automatic mode selects super5 above 500 sequences, or above 100 when the count times total residues exceeds 50 million. Otherwise it uses align. You can also select a mode manually. The job page shows the mode that ran.",
               "The first line of each record must begin with >; the remaining text is used as the sequence name.",
               "Sequences may span multiple lines, which are joined during submission.",
               "Use unique, concise sequence names to simplify search, reference selection, and export."
@@ -1278,7 +1282,7 @@ const en: DocsSection[] = [
         "blocks": [
           {
             "type": "paragraph",
-            "text": "Equal-length nucleotide sequences support statistical analysis. Protein, unidentified or unequal-length input is available for browsing only. Sequences with duplicate names remain separate records."
+            "text": "Equal-length nucleotide alignments support statistical analysis. Protein alignments are colored by amino acid class and support navigation, selection and export. Local .faa files identify proteins explicitly. If a FASTA could also be read as DNA, select Protein before opening it. Duplicate names remain separate records."
           }
         ]
       }

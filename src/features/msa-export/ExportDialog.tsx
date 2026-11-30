@@ -465,13 +465,13 @@ export function ExportDialog({
                             label={t.consensus}
                             onChange={(checked) => onUpdate({ includeConsensus: checked })}
                           />
-                          <CheckboxRow
-                            checked={options.includeLegend}
-                            label={t.legend}
-                            onChange={(checked) => onUpdate({ includeLegend: checked })}
-                          />
                         </>
                       ) : null}
+                      {(scientificLayersEnabled || layout?.colorScheme === "protein") && <CheckboxRow
+                        checked={options.includeLegend}
+                        label={t.legend}
+                        onChange={(checked) => onUpdate({ includeLegend: checked })}
+                      />}
                     </>
                   ) : null}
                   <CheckboxRow

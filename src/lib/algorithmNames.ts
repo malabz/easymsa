@@ -24,6 +24,7 @@ export function displayAlgorithmLabel(
   autoResolvedTemplate: string
 ): string {
   const effectiveName = resolvedName ?? requestedName ?? "auto";
+  if (effectiveName === "muscle5") return "MUSCLE5";
   const label = labels[effectiveName] ?? effectiveName;
   if (requestedName === "auto" && resolvedName) {
     return autoResolvedTemplate.replace("{value}", label);

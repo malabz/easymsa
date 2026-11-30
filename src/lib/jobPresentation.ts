@@ -7,6 +7,7 @@ const statuses: Record<string, [string, string]> = {
   completed: ["已完成", "Completed"], failed: ["失败", "Failed"],
   skipped: ["已跳过", "Skipped"], pending: ["等待中", "Pending"],
   not_applicable: ["无需预处理", "No preprocessing needed"],
+  protein: ["氨基酸输入检查", "Protein input check"],
   audit: ["检查模式", "Check mode"], filter: ["过滤模式", "Filter mode"]
 };
 
