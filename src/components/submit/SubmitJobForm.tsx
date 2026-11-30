@@ -34,7 +34,9 @@ import { validateSubmission, canCheckInputFile, submissionIssueMessage } from ".
 import { muscleProject, proteinText } from "../../lib/i18n/protein";
 import type { ProteinMode } from "../../lib/types/job";
 import { EasyMsaApiError } from "../../lib/api/client";
-import { validateInputFile } from "../../lib/utils/fileValidation";
+import { isPackagedInput, validateInputFile } from "../../lib/utils/fileValidation";
+import { UploadCompressionCancelled, useGzipUpload } from "../../lib/submit/useGzipUpload";
+import { GzipUploadOption } from "./GzipUploadOption";
 import { Button } from "../common/Button";
 import { AlgorithmParameterFields } from "./AlgorithmParameterFields";
 import { AlgorithmPicker } from "./AlgorithmPicker";
@@ -103,6 +105,11 @@ export function SubmitJobForm() {
   const nucleotideFile = useDraftState<File | null>("submit:file", null);
   const proteinFile = useDraftState<File | null>("submit:proteinFile", null);
   const [file, setFile] = protein ? proteinFile : nucleotideFile;
+  const nucleotideGzip = useDraftState("submit:gzip", false);
+  const proteinGzip = useDraftState("submit:proteinGzip", false);
+  const [gzipEnabled, setGzipEnabled] = protein ? proteinGzip : nucleotideGzip;
+  const skipGzip = inputMethod === "upload" && isPackagedInput(file);
+  const gzip = useGzipUpload();
   const [fileCheck, setFileCheck] = useState<{file:File; protein:boolean; pending:boolean; message:string|null}|null>(null);
   useEffect(() => {
     let disposed = false;
@@ -294,14 +301,24 @@ export function SubmitJobForm() {
     submissionInFlight.current = true;
     try {
       setSubmitting(true);
+      let gzippedPaste: File | undefined;
+      let uploadFile = file;
+      if (gzipEnabled && !skipGzip) {
+        if (inputMethod === "paste") {
+          gzippedPaste = await gzip.compress(new File([pastedSequence], protein ? "pasted.faa" : "pasted.fasta"));
+        } else if (file) {
+          uploadFile = await gzip.compress(file);
+        }
+      }
       const response = await createJob({
         jobName: values.jobName.trim(),
         realignEnabled: !protein && realignEnabled && serviceHealth.data?.realignment?.enabled,
         realignPattern,
         inputMethod,
-        pastedSequence: inputMethod === "paste" ? pastedSequence : undefined,
-        file: inputMethod === "upload" ? file ?? undefined : undefined,
-        fileName: inputMethod === "upload" ? file?.name : undefined,
+        pastedSequence: inputMethod === "paste" && !gzippedPaste ? pastedSequence : undefined,
+        gzippedPaste,
+        file: inputMethod === "upload" ? uploadFile ?? undefined : undefined,
+        fileName: inputMethod === "upload" ? uploadFile?.name : undefined,
         email: values.email.trim() || undefined,
         language: locale,
         algorithm: protein ? "muscle5" : algorithm,
@@ -317,7 +334,7 @@ export function SubmitJobForm() {
           : `/job/${encodeURIComponent(response.jobId)}`
       );
     } catch (submitError) {
-      setRequestError(submitError);
+      if (!(submitError instanceof UploadCompressionCancelled)) setRequestError(submitError);
     } finally {
       submissionInFlight.current = false;
       setSubmitting(false);
@@ -408,6 +425,7 @@ export function SubmitJobForm() {
             </div>
           </div>}
           {!protein && exampleUndone && <p className="work-hint" role="status">{t.exampleUndone}</p>}
+          <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
           <div className="submission-input-notes">
             <div className="submission-input-help">
               <Link className="work-link" to={HELP_LINKS.input}>{t.help}</Link>
@@ -469,9 +487,10 @@ export function SubmitJobForm() {
           </dl>
         </div>
         <span className="work-hint">{protein ? p.protein : locale === "zh" ? "仅支持 DNA / RNA" : "DNA / RNA only"}</span>
+        {gzip.progress !== null && <button type="button" className="work-link" onClick={gzip.cancel}>{t.cancelCompression}</button>}
         <Button disabled={submitting || submissionBlocked || !validInput || examplePending} type="submit">
           {(submitting || examplePending) && <Loader2 className="h-4 w-4 animate-spin" />}
-          {examplePending ? t.exampleLoading : submitting ? d.submit.submitting : d.common.submit}
+          {gzip.progress !== null ? `${t.compressing} ${gzip.progress}%` : examplePending ? t.exampleLoading : submitting ? d.submit.submitting : d.common.submit}
         </Button>
       </div>
     </form>

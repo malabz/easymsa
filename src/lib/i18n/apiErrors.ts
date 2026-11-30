@@ -4,6 +4,9 @@ import { submissionIssueMessage } from "../submit/nucleotideInput";
 type Locale = "zh" | "en";
 
 const messages: Record<string, [string, string]> = {
+  UPLOAD_COMPRESSION_FAILED: ["浏览器未能压缩输入。请重试，或关闭压缩后提交。", "The browser could not compress the input. Retry or turn off compression and submit again."],
+  INVALID_COMPRESSED_PASTE: ["无法读取压缩的粘贴内容。请重试，或关闭压缩后提交。", "The compressed paste could not be read. Retry or turn off compression and submit again."],
+  INPUT_CONFLICT: ["请只提交一份序列输入。", "Submit a single sequence input."],
   MISSING_TOKEN: ["请提供任务访问密钥或导入恢复文件。", "Enter the task access key or import its recovery file."],
   INVALID_TOKEN: ["访问密钥无效，请检查恢复链接或重新输入。", "The access key is invalid. Check the recovery link or enter it again."],
   JOB_NOT_FOUND: ["未找到该任务，请检查任务 ID。", "This task was not found. Check the task ID."],

@@ -40,7 +40,8 @@ export function toFormData(request: CreateJobRequest) {
     return formData;
   }
 
-  formData.set("pasted_sequence", request.pastedSequence ?? "");
+  if (request.gzippedPaste) formData.set("pasted_sequence_gzip", request.gzippedPaste);
+  else formData.set("pasted_sequence", request.pastedSequence ?? "");
 
   return formData;
 }

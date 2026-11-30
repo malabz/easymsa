@@ -16,7 +16,7 @@ beforeEach(()=>{
  clearDraft("realign"); vi.clearAllMocks();localStorage.setItem('easymsa.locale','en');
  mocks.health={isPending:false,isError:false,refetch:mocks.refetch,data:{coreReady:true,realignment:{enabled:true,available:true,maxSequences:2000,maxColumns:30000,maxCells:1000000},queueLength:99,realignmentQueueLength:2}};
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const show=()=>render(<MemoryRouter><LanguageProvider><RealignPage/></LanguageProvider></MemoryRouter>);
 async function validForm(){const user=userEvent.setup();await user.type(screen.getByLabelText('Job name'),'valid-task');await user.click(screen.getByRole('tab',{name:'Upload File'}));await user.upload(screen.getByLabelText('Aligned FASTA file'),aligned);return user;}
 it('shows dedicated queue, default order, and waits for a valid file',()=>{
@@ -52,6 +52,28 @@ it('posts once while busy and navigates after success',async()=>{
  await waitFor(()=>expect(mocks.submit).toHaveBeenCalledTimes(1));expect(screen.getByLabelText('Job name')).toBeDisabled();
  expect(mocks.submit).toHaveBeenCalledWith(aligned,'valid-task',1,'en','');
  complete({jobId:'valid-task',token:'test-token'});await waitFor(()=>expect(mocks.navigate).toHaveBeenCalledTimes(1));
+});
+it('submits the gzip file produced for a pasted alignment when selected', async () => {
+  const gzip = new File(['compressed'], 'pasted-alignment.fasta.gz', { type: 'application/gzip' });
+  const originalFiles: File[] = [];
+  vi.stubGlobal('Worker', class {
+    onmessage?: (event: MessageEvent) => void;
+    terminate() {}
+    postMessage(file: File) {
+      originalFiles.push(file);
+      this.onmessage?.(new MessageEvent('message', { data: { type: 'done', file: gzip } }));
+    }
+  });
+  mocks.submit.mockResolvedValueOnce({ jobId: 'refined', token: 'test-token' });
+  show();
+  const user = userEvent.setup();
+  const option = screen.getByRole('checkbox', { name: 'Compress to gzip (.gz) before upload' });
+  expect(option).not.toBeChecked();
+  await user.type(screen.getByLabelText('FASTA sequences'), '>a\nAC-G\n>b\nACCG\n');
+  await user.click(option);
+  await user.click(screen.getByRole('button', { name: 'Submit Realignment' }));
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(gzip, expect.any(String), 1, 'en', ''));
+  expect(originalFiles.map(file => file.name)).toEqual(['pasted-alignment.fasta']);
 });
 it.each(['pending','offline','disabled','unavailable'])('blocks submission when %s',state=>{
  if(state==='pending')mocks.health.isPending=true;

@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { toFormData } from "./jobs";
 
 describe("toFormData", () => {
+  it("sends either plain paste or the gzip file in the paste field", () => {
+    const draft = { jobName: "gzip", language: "en" as const, inputMethod: "paste" as const, pastedSequence: ">a\nAC" };
+    const original = toFormData(draft);
+    expect(original.get("pasted_sequence")).toBe(draft.pastedSequence);
+    expect(original.has("pasted_sequence_gzip")).toBe(false);
+    const gzip = new File(["bytes"], "pasted.fasta.gz");
+    const compressed = toFormData({ ...draft, gzippedPaste: gzip });
+    expect(compressed.get("pasted_sequence_gzip")).toBe(gzip);
+    expect(compressed.has("pasted_sequence")).toBe(false);
+    expect(compressed.has("input_file")).toBe(false);
+  });
   it("serializes user-selected algorithm parameters", () => {
     const formData = toFormData({
       jobName: "parameter-test",

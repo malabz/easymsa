@@ -48,6 +48,10 @@ export const ALLOWED_INPUT_EXTENSIONS = [
 
 export const REALIGN_INPUT_EXTENSIONS = [".fa", ".fas", ".fasta", ".fna", ".aln"].flatMap(extension => [extension, `${extension}.gz`]);
 
+export function isPackagedInput(file: File | null): boolean {
+  return !!file && /\.(?:gz|xz|bz2|zip|tar|tgz|txz|tbz2)$/i.test(file.name);
+}
+
 export function validateInputFile(file: File, variant: "alignment" | "realignment" = "alignment", locale: "zh" | "en" = "en"): FileValidationResult {
   const errors: string[] = [];
   const allowed = variant === "realignment" ? REALIGN_INPUT_EXTENSIONS : ALLOWED_INPUT_EXTENSIONS;

@@ -35,6 +35,7 @@ const submitButton = () => screen.getByRole('button', { name: 'Submit Job' });
 const advancedToggle = () => screen.getByText('Advanced settings', { selector: 'span' });
 const method = () => screen.getByRole('combobox', { name: 'Alignment method' });
 const exampleButton = () => screen.getByRole('button', { name: 'Load example & settings' });
+const gzipOption = () => screen.getByRole('checkbox', { name: 'Compress to gzip (.gz) before upload' });
 const proteinExampleButton = () => screen.getByRole('button', { name: 'Load myoglobin example' });
 const myoglobinLoaded = 'Loaded myoglobin from 8 species';
 async function validInput() {
@@ -43,6 +44,62 @@ async function validInput() {
   await user.type(screen.getByLabelText('FASTA sequences'), '>a\nACGT\n>b\nACGA\n');
   return user;
 }
+it('starts with gzip off and can cancel compression and retry with the original paste', async () => {
+  const terminate = vi.fn();
+  const postMessage = vi.fn();
+  vi.stubGlobal('Worker', class { terminate = terminate; postMessage = postMessage; });
+  show();
+  const user = await validInput();
+  expect(gzipOption()).not.toBeChecked();
+  await user.click(gzipOption());
+  await user.click(submitButton());
+  expect(postMessage).toHaveBeenCalledTimes(1);
+  expect(mocks.submit).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /Compressing 0%/ })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Cancel compression' }));
+  expect(terminate).toHaveBeenCalledTimes(1);
+  expect(mocks.submit).not.toHaveBeenCalled();
+  await user.click(gzipOption());
+  await user.click(submitButton());
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
+    inputMethod: 'paste', pastedSequence: '>a\nACGT\n>b\nACGA\n'
+  })));
+});
+it('keeps the draft when local compression fails and does not upload it', async () => {
+  vi.stubGlobal('Worker', class { constructor() { throw new Error('Worker unavailable'); } });
+  show();
+  const user = await validInput();
+  await user.click(gzipOption());
+  await user.click(submitButton());
+  expect(await screen.findByText(/browser could not compress the input/)).toBeVisible();
+  expect(screen.getByLabelText('FASTA sequences')).toHaveValue('>a\nACGT\n>b\nACGA\n');
+  expect(submitButton()).toBeEnabled();
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
+it('stops the worker when leaving the form before compression finishes', async () => {
+  const terminate = vi.fn();
+  vi.stubGlobal('Worker', class { terminate = terminate; postMessage = vi.fn(); });
+  const form = show();
+  const user = await validInput();
+  await user.click(gzipOption());
+  await user.click(submitButton());
+  await screen.findByRole('button', { name: 'Cancel compression' });
+  form.unmount();
+  await waitFor(() => expect(terminate).toHaveBeenCalledTimes(1));
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
+it('passes an already compressed upload through even when compression was selected', async () => {
+  show();
+  const user = userEvent.setup();
+  await user.click(gzipOption());
+  await user.click(screen.getByRole('tab', { name: 'Upload File' }));
+  const file = new File(['compressed input'], 'sample.FA.GZ');
+  await user.upload(document.querySelector<HTMLInputElement>('#inputFile')!, file);
+  expect(gzipOption()).toBeDisabled();
+  expect(gzipOption()).not.toBeChecked();
+  await user.click(submitButton());
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({ file, fileName: 'sample.FA.GZ' })));
+});
 it("keeps nucleotide and protein inputs separate and sends only protein options", async () => {
   show();
   const user = await validInput();

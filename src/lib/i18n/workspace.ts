@@ -1,5 +1,7 @@
 export const workspaceText = {
   zh: {
+    gzipLabel: "上传前压缩为 gzip（.gz）", gzipHint: "在浏览器中无损压缩 FASTA，通常能减少上传流量。",
+    gzipSkip: "这个文件已经压缩或打包，将直接上传。", compressing: "正在压缩", cancelCompression: "取消压缩",
     input: "序列输入", settings: "任务设置", summary: "任务概要", sample: "载入示例",
     auditHint: "检查并保留输入序列。", filterHint: "过滤标记的问题序列。",
     automaticAudit: "提交后自动检查并保留输入序列。",
@@ -21,6 +23,8 @@ export const workspaceText = {
     compactIntro: "选择序列类型，上传或粘贴 FASTA 开始比对。", newInput: "更换输入",
   },
   en: {
+    gzipLabel: "Compress to gzip (.gz) before upload", gzipHint: "Compress FASTA losslessly in your browser to reduce the amount of data uploaded.",
+    gzipSkip: "This file is already compressed or archived and will be uploaded as selected.", compressing: "Compressing", cancelCompression: "Cancel compression",
     input: "Sequence input", settings: "Job settings", summary: "Job summary", sample: "Load example",
     auditHint: "Check and retain input sequences.", filterHint: "Remove flagged sequences.",
     automaticAudit: "Input sequences are checked and retained automatically.",

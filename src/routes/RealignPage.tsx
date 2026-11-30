@@ -23,7 +23,9 @@ import { defaultJobName, taskMetadataSchema } from "../lib/submit/taskMetadata";
 import { focusFormField } from "../lib/submit/formFocus";
 import { validateAlignedPaste } from "../lib/submit/alignedPaste";
 import { readInputText } from "../lib/submit/readInputText";
-import { validateInputFile } from "../lib/utils/fileValidation";
+import { isPackagedInput, validateInputFile } from "../lib/utils/fileValidation";
+import { UploadCompressionCancelled, useGzipUpload } from "../lib/submit/useGzipUpload";
+import { GzipUploadOption } from "../components/submit/GzipUploadOption";
 
 import { TaskMetadataFields } from "../components/submit/TaskMetadataFields";
 import { workspaceText } from "../lib/i18n/workspace";
@@ -45,6 +47,9 @@ export function RealignPage() {
   const pastedFile = useMemo(() => pastedFasta.trim()
     ? new File([pastedFasta], "pasted-alignment.fasta", { type: "text/plain" }) : null, [pastedFasta]);
   const activeFile = inputMethod === "paste" ? pastedFile : file;
+  const [gzipEnabled, setGzipEnabled] = useDraftState("realign:gzip", false);
+  const skipGzip = isPackagedInput(activeFile);
+  const gzip = useGzipUpload();
   const sequenceCount = useMemo(() => estimateFastaSequenceCount(pastedFasta), [pastedFasta]);
   const pasteSize = useMemo(() => pastedFasta.length <= 4 * 1024 * 1024 ? measureAlignmentText(pastedFasta) : null, [pastedFasta]);
   const [fileSize, setFileSize] = useState<AlignmentSize | null>(null);
@@ -109,11 +114,12 @@ export function RealignPage() {
     setBusy(true);
     setError(null);
     try {
-      const job = await createRealignmentJob(activeFile, values.jobName, pattern, locale, values.email);
+      const payload = gzipEnabled && !skipGzip ? await gzip.compress(activeFile) : activeFile;
+      const job = await createRealignmentJob(payload, values.jobName, pattern, locale, values.email);
       clearDraft("realign"); forgetWork("realign");
       navigate(jobRoute(job.jobId, job.token!));
     } catch (e) {
-      setError(e);
+      if (!(e instanceof UploadCompressionCancelled)) setError(e);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -170,6 +176,7 @@ export function RealignPage() {
               <CheckCircle2 size={16} aria-hidden="true" /><span>{w.exampleLoaded}</span>
               <Link to="/examples/realignment-small">{w.exampleResult}</Link>
             </div>}
+            <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
             <div className="submission-input-notes">
               <Link className="work-link" to={HELP_LINKS.realign}>{w.help}</Link>
               <p className="submission-audit-note"><ShieldCheck size={14} aria-hidden="true" />{locale === "zh" ? "初始结果会保留。" : "The initial alignment is retained."}</p>
@@ -208,8 +215,9 @@ export function RealignPage() {
             <span className="max-w-64 truncate" data-ready={inputSummary !== w.inputPending} title={inputSummary}>{inputSummary}</span>
             <span>{pattern === 1 ? t.localFirst : t.globalFirst}</span>
           </div>
+          {gzip.progress !== null && <button type="button" className="work-link" onClick={gzip.cancel}>{w.cancelCompression}</button>}
           <Button type="submit" disabled={busy || !ready || !validInput}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? t.pending : t.submit}
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}{gzip.progress !== null ? `${w.compressing} ${gzip.progress}%` : busy ? t.pending : t.submit}
           </Button>
         </div>
       </form>

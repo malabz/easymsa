@@ -25,6 +25,7 @@ export type CreateJobRequest = {
   realignPattern?: 1 | 2;
   inputMethod: InputMethod;
   pastedSequence?: string;
+  gzippedPaste?: File;
   file?: File;
   fileName?: string;
   email?: string;
