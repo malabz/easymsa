@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, ChevronDown, FileText, Loader2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { defaultJobName, taskMetadataSchema } from "../../lib/submit/taskMetadata";
 import { readInputText } from "../../lib/submit/readInputText";
 import { apiErrorMessage } from "../../lib/i18n/apiErrors";
@@ -65,12 +65,20 @@ export function SubmitJobForm() {
   const t = workspaceText[locale];
   const p = proteinText[locale];
   const [protein, setProtein] = useDraftState("submit:protein", false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedExample = searchParams.get("example");
+  useEffect(() => {
+    if (requestedExample === "protein-small") setProtein(true);
+    if (requestedExample === "alignment-small") setProtein(false);
+  }, [requestedExample, setProtein]);
   const [proteinMode, setProteinMode] = useDraftState<ProteinMode>("submit:proteinMode", "auto");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [preprocessMode, setPreprocessMode] = useDraftState<PreprocessMode>("submit:advanced:preprocess", "audit");
   const settingsRef = useRef<HTMLDivElement>(null);
   const [exampleLoaded, setExampleLoaded] = useDraftState("submit:example", false);
   const [exampleSnapshot, setExampleSnapshot] = useDraftState<ExampleSnapshot | null>("submit:exampleSnapshot", null);
+  const [previousProteinInput, setPreviousProteinInput] =
+    useDraftState<{ paste?: string; upload?: File | null }>("submit:proteinExamplePrevious", {});
   const [exampleUndone, setExampleUndone] = useState(false);
   const [examplePending, setExamplePending] = useState(false);
   const nucleotideMethod = useDraftState<InputMethod>("submit:inputMethod", "paste");
@@ -163,6 +171,17 @@ export function SubmitJobForm() {
 
   async function loadExample(exampleFile: File) {
     const text = inputMethod === "paste" ? await readInputText(exampleFile) : null;
+    if (protein) {
+      if (previousProteinInput[inputMethod] === undefined) {
+        const original = inputMethod === "paste" ? { paste: pastedSequence } : { upload: file };
+        setPreviousProteinInput(previous => ({ ...previous, ...original }));
+      }
+      if (text === null) setFile(exampleFile);
+      else setPastedSequence(text);
+      setFormError(null);
+      setRequestError(null);
+      return;
+    }
     setExampleSnapshot({ inputMethod, pastedSequence, file, algorithm, preprocessMode,
       realignEnabled, realignPattern, parameters: { ...algorithmParameterDraft }, jobName: getValues("jobName"), exampleLoaded });
     setExampleUndone(false);
@@ -175,6 +194,12 @@ export function SubmitJobForm() {
   }
 
   function undoExample() {
+    if (protein) {
+      if (inputMethod === "paste" && previousProteinInput.paste !== undefined) setPastedSequence(previousProteinInput.paste);
+      if (inputMethod === "upload" && previousProteinInput.upload !== undefined) setFile(previousProteinInput.upload);
+      inputEdited();
+      return;
+    }
     if (!exampleSnapshot) return;
     setInputMethod(exampleSnapshot.inputMethod); setPastedSequence(exampleSnapshot.pastedSequence); setFile(exampleSnapshot.file);
     setAlgorithm(exampleSnapshot.algorithm); setPreprocessMode(exampleSnapshot.preprocessMode);
@@ -205,14 +230,26 @@ export function SubmitJobForm() {
     setFormError(null);setRequestError(null);
   }
 
+  function dismissRequestedExample() {
+    if (!requestedExample) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("example");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
+
   function handleMethodChange(method: InputMethod) {
+    if (protein && method !== inputMethod) dismissRequestedExample();
     setInputMethod(method);
     if (!protein) setExampleLoaded(false);
     setFormError(null);setRequestError(null);
   }
 
   function inputEdited() {
-    if (!protein) {
+    if (protein) {
+      if (previousProteinInput[inputMethod] !== undefined) {
+        setPreviousProteinInput(previous => ({ ...previous, [inputMethod]: undefined }));
+      }
+    } else {
       setExampleLoaded(false);
       setExampleSnapshot(null);
       setExampleUndone(false);
@@ -293,6 +330,9 @@ export function SubmitJobForm() {
   const name = watch("jobName");
   const email = watch("email");
   const hasDraft = Boolean(file || pastedSequence.trim() || name.trim() || email.trim() || algorithm !== "auto" || realignEnabled || preprocessMode !== "audit" || Object.keys(algorithmParameterDraft).some(key => algorithmParameterDraft[key as keyof AlgorithmParameterDraft] !== DEFAULT_ALGORITHM_PARAMETER_DRAFT[key as keyof AlgorithmParameterDraft]));
+  const confirmExample = protein ? (inputMethod === "paste" ? pastedSequence.length > 0 : !!file) : hasDraft;
+  const showLoadedExample = protein ? previousProteinInput[inputMethod] !== undefined
+    : exampleLoaded && (inputMethod === "paste" ? pasteValidation.valid : !!file);
   const formErrorMessage = formError === "pasteTooLong" ? d.submit.pasteTooLong : formError ? d.submit.errors[formError] : null;
   const summaryInput = inputMethod === "upload" ? file?.name || t.inputPending
     : pastedSequence.trim() ? `${sequenceCount} ${t.pasteReady}` : t.inputPending;
@@ -315,7 +355,10 @@ export function SubmitJobForm() {
           return <button key={id} id={`sequence-tab-${id}`} type="button" role="tab" aria-selected={selected}
             aria-controls="sequence-form" tabIndex={selected ? 0 : -1} disabled={submitting || examplePending}
             className={`border-b-2 px-4 py-2 text-sm font-semibold ${selected ? "border-teal-700 text-teal-800" : "border-transparent text-slate-600"}`}
-            onClick={() => { setProtein(isProtein); setFormError(null); setRequestError(null); setAlgorithmParameterError(null); }}
+            onClick={() => {
+              if (isProtein !== protein) dismissRequestedExample();
+              setProtein(isProtein); setFormError(null); setRequestError(null); setAlgorithmParameterError(null);
+            }}
             onKeyDown={event => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
@@ -330,9 +373,10 @@ export function SubmitJobForm() {
         <div className="work-input">
           <div className="work-input-heading">
             <h2>{t.input}</h2>
-            {!protein && <ExampleInputLoader kind="alignment" disabled={submitting || examplePending} hasInput={hasDraft}
-              label={t.sampleWithSettings} confirmationMessage={hasDraft ? t.exampleSettingsNotice : undefined} confirmLabel={t.applyExample}
-              onLoad={loadExample} onPendingChange={setExamplePending} />}
+            <ExampleInputLoader key={protein ? "protein" : "alignment"} kind={protein ? "protein" : "alignment"} inputMethod={protein ? inputMethod : undefined}
+              disabled={submitting || examplePending} hasInput={confirmExample} label={protein ? p.sample : t.sampleWithSettings}
+              confirmationMessage={confirmExample ? (protein ? t.exampleReplace : t.exampleSettingsNotice) : undefined}
+              confirmLabel={protein ? t.replace : t.applyExample} onLoad={loadExample} onPendingChange={setExamplePending} />
           </div>
           {protein && <div className="mb-4 border-l-2 border-red-600 bg-red-50 px-3 py-2 text-sm leading-6 text-red-800">
             <p>{p.version} <a className="font-medium underline underline-offset-2" href={muscleProject} target="_blank" rel="noreferrer">{p.project}</a></p>
@@ -350,11 +394,12 @@ export function SubmitJobForm() {
             {file && canCheckInputFile(file) && <p className={checkedFile?.message ? "work-error" : "work-hint"} role="status">{!checkedFile || checkedFile.pending ? (protein ? p.checking : locale === "zh" ? "正在检查核酸字符…" : "Checking nucleotides…") : checkedFile.message ?? (protein ? p.valid : locale === "zh" ? "核酸字符检查通过；服务器仍会验证完整输入。" : "Nucleotide check passed; the server will validate the complete input.")}</p>}
             {file && !canCheckInputFile(file) && <p className="work-hint">{protein ? p.serverCheck : locale === "zh" ? "压缩文件和较大文件会在服务器受限解压后检查核酸字符；非法输入不会进入比对队列。" : "Compressed and larger files are validated on the server after bounded extraction; invalid input will not enter the alignment queue."}</p>}
           </div>
-          {!protein && exampleLoaded && (inputMethod === "paste" ? pasteValidation.valid : !!file) && <div className="work-feedback submission-example-feedback" role="status">
+          {showLoadedExample && <div className="work-feedback submission-example-feedback" role="status">
             <CheckCircle2 size={16} aria-hidden="true" />
-            <div><strong>{t.exampleLoaded}</strong><p>{t.exampleSettingsApplied}</p>
-              <div className="submission-example-actions"><Link to="/examples/alignment-small">{t.exampleResult}</Link>
-                {exampleSnapshot && <button type="button" className="work-link" title={t.exampleUndoHint} onClick={undoExample}>{t.undoExample}</button>}
+            <div><strong>{protein ? p.sampleLoaded : t.exampleLoaded}</strong><p>{protein ? p.sampleDescription : t.exampleSettingsApplied}</p>
+              <div className="submission-example-actions">
+                {!protein && <Link to="/examples/alignment-small">{t.exampleResult}</Link>}
+                {(protein || exampleSnapshot) && <button type="button" className="work-link" title={protein ? undefined : t.exampleUndoHint} onClick={undoExample}>{t.undoExample}</button>}
               </div>
             </div>
           </div>}

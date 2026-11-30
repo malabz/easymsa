@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Loader2 } from "lucide-react";
 import { loadExampleInput } from "../../lib/examples";
+import proteinExample from "../../lib/submit/protein-small.faa?raw";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { workspaceText } from "../../lib/i18n/workspace";
+import type { InputMethod } from "../../lib/types/job";
 
-export function ExampleInputLoader({ kind, disabled, onLoad, hasInput = false, label, confirmationMessage, confirmLabel, onPendingChange }: {
-  kind: "alignment" | "realignment";
+export function ExampleInputLoader({ kind, inputMethod, disabled, onLoad, hasInput = false, label, confirmationMessage, confirmLabel, onPendingChange }: {
+  kind: "alignment" | "realignment" | "protein";
+  inputMethod?: InputMethod;
   disabled: boolean;
   onLoad: (file: File) => void | Promise<void>;
   hasInput?: boolean;
@@ -32,13 +35,16 @@ export function ExampleInputLoader({ kind, disabled, onLoad, hasInput = false, l
   const currentHasInput = useRef(hasInput);
   currentHasInput.current = hasInput;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { setConfirm(false); }, [inputMethod]);
   async function load() {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true); setError(false); setConfirm(false);
     pendingCallback.current?.(true);
     try {
-      const { file } = await loadExampleInput(id);
+      const file = kind === "protein"
+        ? new File([proteinExample], "protein-small.faa", { type: "text/plain" })
+        : (await loadExampleInput(id)).file;
       if (mounted.current) {
         await callback.current(file);
         setParams(previous => {
@@ -52,7 +58,11 @@ export function ExampleInputLoader({ kind, disabled, onLoad, hasInput = false, l
     }
   }
   useEffect(() => {
-    if (params.get("example") === id && !requested.current && !disabled) {
+    if (params.get("example") !== id) {
+      requested.current = false;
+      return;
+    }
+    if (!requested.current && !disabled) {
       requested.current = true;
       if (currentHasInput.current || confirmationMessage) setConfirm(true);
       else void load();

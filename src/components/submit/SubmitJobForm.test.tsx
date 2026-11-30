@@ -3,8 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../../lib/i18n/LanguageProvider';
+import { readInputText } from '../../lib/submit/readInputText';
 import { clearDraft, useDraftState } from '../../lib/workspace';
 const mocks = vi.hoisted(() => ({ submit: vi.fn(), load: vi.fn(), scroll: vi.fn() }));
 vi.mock('../../lib/api/jobs', () => ({ createJob: mocks.submit }));
@@ -33,6 +34,7 @@ const submitButton = () => screen.getByRole('button', { name: 'Submit Job' });
 const advancedToggle = () => screen.getByText('Advanced settings', { selector: 'span' });
 const method = () => screen.getByRole('combobox', { name: 'Alignment method' });
 const exampleButton = () => screen.getByRole('button', { name: 'Load example & settings' });
+const proteinExampleButton = () => screen.getByRole('button', { name: 'Load protein example' });
 async function validInput() {
   const user = userEvent.setup();
   await user.click(screen.getByLabelText('Job name'));
@@ -67,6 +69,95 @@ it("keeps nucleotide and protein inputs separate and sends only protein options"
   await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
     algorithm: "muscle5", algorithmParams: {mode: "super5"}, pastedSequence: raw, realignEnabled: false
   })));
+});
+it('opens the protein example link in the right tab and submits the four short sequences with Auto', async () => {
+  render(<MemoryRouter initialEntries={['/submit?example=protein-small']}><LanguageProvider><SubmitJobForm /></LanguageProvider></MemoryRouter>);
+  await screen.findByText('Loaded 4 synthetic protein sequences');
+  expect(screen.getByRole('tab', { name: 'Protein' })).toHaveAttribute('aria-selected', 'true');
+  const fasta = (screen.getByLabelText('FASTA sequences') as HTMLTextAreaElement).value;
+  const records = fasta.trim().split(/^>/m).slice(1).map(record => record.trim().split(/\r?\n/));
+  expect(records.map(([header]) => header)).toEqual(['demo_reference', 'demo_substitution', 'demo_deletion', 'demo_insertion']);
+  expect(records.map(([, residues]) => residues.length)).toEqual([22, 22, 21, 23]);
+  expect(mocks.submit).not.toHaveBeenCalled();
+  await userEvent.setup().click(submitButton());
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
+    inputMethod: 'paste', pastedSequence: fasta, algorithm: 'muscle5', algorithmParams: { mode: 'auto' }
+  })));
+});
+it('asks before replacing a protein draft, preserves settings and restores the original input on undo', async () => {
+  show(); const user = await validInput();
+  const paste = screen.getByLabelText('FASTA sequences');
+  const dna = (paste as HTMLTextAreaElement).value;
+  const original = '>a\nMKEL\n>b\nMKDL';
+  await user.click(screen.getByRole('tab', { name: 'Protein' }));
+  await user.type(paste, original);
+  await user.selectOptions(screen.getByLabelText('MUSCLE5 alignment mode'), 'super5');
+  const name = screen.getByLabelText('Job name');
+  await user.clear(name); await user.type(name, 'My proteins');
+  await user.click(advancedToggle());
+  const threads = screen.getByRole('spinbutton', { name: /Thread/ });
+  await user.type(threads, '2');
+  await user.click(proteinExampleButton());
+  expect(screen.getByText('The example will replace your current input.')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(paste).toHaveValue(original);
+  await user.click(proteinExampleButton());
+  await user.click(screen.getByRole('button', { name: 'Replace input' }));
+  await screen.findByText('Loaded 4 synthetic protein sequences');
+  expect(name).toHaveValue('My proteins');
+  expect(threads).toHaveValue(2);
+  expect(screen.getByLabelText('MUSCLE5 alignment mode')).toHaveValue('super5');
+  await user.click(screen.getByRole('tab', { name: 'Nucleotide DNA / RNA' }));
+  expect(paste).toHaveValue(dna);
+  await user.click(screen.getByRole('tab', { name: 'Protein' }));
+  await user.click(screen.getByRole('button', { name: 'Undo example load' }));
+  expect(paste).toHaveValue(original);
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
+it('uses the same protein example as an upload and keeps paste and file undo independent', async () => {
+  show(); const user = userEvent.setup();
+  await user.click(screen.getByRole('tab', { name: 'Protein' }));
+  await user.click(proteinExampleButton());
+  await screen.findByText('Loaded 4 synthetic protein sequences');
+  const paste = screen.getByLabelText('FASTA sequences');
+  const sample = (paste as HTMLTextAreaElement).value;
+  await user.click(screen.getByRole('tab', { name: 'Upload File' }));
+  const original = new File(['>a\nMKEF\n>b\nMKF'], 'my-proteins.faa', { type: 'text/plain' });
+  await user.upload(document.querySelector<HTMLInputElement>('#inputFile')!, original);
+  await user.click(proteinExampleButton());
+  await user.click(screen.getByRole('button', { name: 'Replace input' }));
+  await screen.findByText('Amino acid check passed.');
+  await user.click(submitButton());
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
+    inputMethod: 'upload', fileName: 'protein-small.faa', algorithm: 'muscle5', algorithmParams: {mode: 'auto'}
+  })));
+  expect(await readInputText(mocks.submit.mock.lastCall![0].file)).toBe(sample);
+  await user.click(screen.getByRole('button', { name: 'Undo example load' }));
+  await screen.findByText('Amino acid check passed.');
+  await user.click(submitButton());
+  await waitFor(() => expect(mocks.submit.mock.lastCall![0].file).toBe(original));
+  await user.click(screen.getByRole('tab', { name: 'Paste FASTA' }));
+  expect(paste).toHaveValue(sample);
+  await user.click(screen.getByRole('button', { name: 'Undo example load' }));
+  expect(paste).toHaveValue('');
+});
+it('honors repeated example links and a change of input tab while replacement is pending', async () => {
+  render(<MemoryRouter initialEntries={['/submit?example=protein-small']}><LanguageProvider>
+    <Link to="/submit?example=protein-small">Open protein example</Link><SubmitJobForm />
+  </LanguageProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await screen.findByText('Loaded 4 synthetic protein sequences');
+  const paste = screen.getByLabelText('FASTA sequences');
+  const draft = '>my_protein\nMKEF';
+  fireEvent.change(paste, { target: { value: draft } });
+  await user.click(screen.getByRole('link', { name: 'Open protein example' }));
+  expect(screen.getByRole('button', { name: 'Replace input' })).toBeVisible();
+  await user.click(screen.getByRole('tab', { name: 'Upload File' }));
+  expect(screen.queryByRole('button', { name: 'Replace input' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Loaded 4 synthetic protein sequences')).not.toBeInTheDocument();
+  expect(submitButton()).toBeDisabled();
+  await user.click(screen.getByRole('tab', { name: 'Paste FASTA' }));
+  expect(paste).toHaveValue(draft);
 });
 it('suggests a name on focus and preserves edited names', async () => {
   show(); const user = userEvent.setup(); const name = screen.getByLabelText('Job name');

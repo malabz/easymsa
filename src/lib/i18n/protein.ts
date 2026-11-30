@@ -1,6 +1,8 @@
 export const proteinText = {
   zh: {
     type: "序列类型", nucleotide: "核酸 DNA / RNA", protein: "蛋白质",
+    sample: "载入蛋白质示例", sampleLoaded: "已载入 4 条合成蛋白质序列",
+    sampleDescription: "每条含 21–23 个氨基酸。与第一条相比，另外三条分别有一处替换、缺失和插入。",
     version: "此处使用 MUSCLE5 的加速版本，该版本尚未经过同行评审。", project: "查看项目源码",
     mode: "MUSCLE5 比对模式", auto: "自动选择", align: "align · 小规模", super5: "super5 · 大规模",
     rule: "默认使用 align。超过 500 条序列时切换为 super5。101–500 条时，只有条数乘以总残基数超过 5,000 万才切换。100 条及以下始终使用 align。",
@@ -11,6 +13,8 @@ export const proteinText = {
   },
   en: {
     type: "Sequence type", nucleotide: "Nucleotide DNA / RNA", protein: "Protein",
+    sample: "Load protein example", sampleLoaded: "Loaded 4 synthetic protein sequences",
+    sampleDescription: "Each sequence is 21–23 amino acids long. Compared with the first sequence, the others have one substitution, deletion, or insertion, respectively.",
     version: "Protein alignment uses an accelerated version of MUSCLE5. This version has not been peer reviewed.", project: "View source on GitHub",
     mode: "MUSCLE5 alignment mode", auto: "Automatic", align: "align · small datasets", super5: "super5 · large datasets",
     rule: "Starts with align. Above 500 sequences it uses super5. For 101–500 sequences it switches only when the sequence count times the total residue count exceeds 50 million. Up to 100 sequences it always uses align.",
