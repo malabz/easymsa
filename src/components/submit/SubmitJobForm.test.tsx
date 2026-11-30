@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { createHash } from 'node:crypto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -34,7 +35,8 @@ const submitButton = () => screen.getByRole('button', { name: 'Submit Job' });
 const advancedToggle = () => screen.getByText('Advanced settings', { selector: 'span' });
 const method = () => screen.getByRole('combobox', { name: 'Alignment method' });
 const exampleButton = () => screen.getByRole('button', { name: 'Load example & settings' });
-const proteinExampleButton = () => screen.getByRole('button', { name: 'Load protein example' });
+const proteinExampleButton = () => screen.getByRole('button', { name: 'Load myoglobin example' });
+const myoglobinLoaded = 'Loaded myoglobin from 8 species';
 async function validInput() {
   const user = userEvent.setup();
   await user.click(screen.getByLabelText('Job name'));
@@ -70,14 +72,31 @@ it("keeps nucleotide and protein inputs separate and sends only protein options"
     algorithm: "muscle5", algorithmParams: {mode: "super5"}, pastedSequence: raw, realignEnabled: false
   })));
 });
-it('opens the protein example link in the right tab and submits the four short sequences with Auto', async () => {
+it('loads the eight UniProt myoglobins with their sources and submits the original residues with Auto', async () => {
   render(<MemoryRouter initialEntries={['/submit?example=protein-small']}><LanguageProvider><SubmitJobForm /></LanguageProvider></MemoryRouter>);
-  await screen.findByText('Loaded 4 synthetic protein sequences');
+  await screen.findByText(myoglobinLoaded);
   expect(screen.getByRole('tab', { name: 'Protein' })).toHaveAttribute('aria-selected', 'true');
   const fasta = (screen.getByLabelText('FASTA sequences') as HTMLTextAreaElement).value;
   const records = fasta.trim().split(/^>/m).slice(1).map(record => record.trim().split(/\r?\n/));
-  expect(records.map(([header]) => header)).toEqual(['demo_reference', 'demo_substitution', 'demo_deletion', 'demo_insertion']);
-  expect(records.map(([, residues]) => residues.length)).toEqual([22, 22, 21, 23]);
+  // Sequence versions, lengths and MD5 checksums from UniProtKB/Swiss-Prot release 2026_04.
+  expect(records.map(([header, ...lines]) => {
+    const residues = lines.join('');
+    const fields = header.split(' ');
+    return [fields[0], fields[fields.length - 1], residues.length, createHash('md5').update(residues).digest('hex')];
+  })).toEqual([
+    ['Human|P02144', 'SV=2', 154, 'b840eb6446f9f188023424af40675a36'],
+    ['Horse|P68082', 'SV=2', 154, '73d6f90f7d86599c9777f11e7e8d0d75'],
+    ['Sperm_whale|P02185', 'SV=2', 154, '5c8d987a67857ceb0d32ddcde087b2e4'],
+    ['Chicken|P02197', 'SV=4', 154, '088a6f85d1f44bd857b618bfa499335c'],
+    ['Emperor_penguin|P02199', 'SV=2', 153, '6f0affae0ae91070e1383223a58ba5fd'],
+    ['Green_sea_turtle|P02202', 'SV=2', 154, '8a743f686616367674f1bd4266071630'],
+    ['Zebrafish|Q6VN46', 'SV=3', 147, '83f51e50e3db59deb3d9caf8ab39a2d1'],
+    ['Yellowfin_tuna|P02205', 'SV=2', 147, 'a6298744750786d6896863be7e5573c5']
+  ]);
+  const source = screen.getByRole<HTMLAnchorElement>('link', { name: 'View all 8 sequences in UniProtKB/Swiss-Prot' });
+  const sourceUrl = new URL(source.href);
+  expect(sourceUrl.origin + sourceUrl.pathname).toBe('https://www.uniprot.org/uniprotkb');
+  expect(sourceUrl.searchParams.get('query')).toBe('accession:P02144 OR accession:P68082 OR accession:P02185 OR accession:P02197 OR accession:P02199 OR accession:P02202 OR accession:Q6VN46 OR accession:P02205');
   expect(mocks.submit).not.toHaveBeenCalled();
   await userEvent.setup().click(submitButton());
   await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
@@ -103,7 +122,7 @@ it('asks before replacing a protein draft, preserves settings and restores the o
   expect(paste).toHaveValue(original);
   await user.click(proteinExampleButton());
   await user.click(screen.getByRole('button', { name: 'Replace input' }));
-  await screen.findByText('Loaded 4 synthetic protein sequences');
+  await screen.findByText(myoglobinLoaded);
   expect(name).toHaveValue('My proteins');
   expect(threads).toHaveValue(2);
   expect(screen.getByLabelText('MUSCLE5 alignment mode')).toHaveValue('super5');
@@ -118,7 +137,7 @@ it('uses the same protein example as an upload and keeps paste and file undo ind
   show(); const user = userEvent.setup();
   await user.click(screen.getByRole('tab', { name: 'Protein' }));
   await user.click(proteinExampleButton());
-  await screen.findByText('Loaded 4 synthetic protein sequences');
+  await screen.findByText(myoglobinLoaded);
   const paste = screen.getByLabelText('FASTA sequences');
   const sample = (paste as HTMLTextAreaElement).value;
   await user.click(screen.getByRole('tab', { name: 'Upload File' }));
@@ -129,7 +148,7 @@ it('uses the same protein example as an upload and keeps paste and file undo ind
   await screen.findByText('Amino acid check passed.');
   await user.click(submitButton());
   await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
-    inputMethod: 'upload', fileName: 'protein-small.faa', algorithm: 'muscle5', algorithmParams: {mode: 'auto'}
+    inputMethod: 'upload', fileName: 'vertebrate-myoglobins.faa', algorithm: 'muscle5', algorithmParams: {mode: 'auto'}
   })));
   expect(await readInputText(mocks.submit.mock.lastCall![0].file)).toBe(sample);
   await user.click(screen.getByRole('button', { name: 'Undo example load' }));
@@ -146,7 +165,7 @@ it('honors repeated example links and a change of input tab while replacement is
     <Link to="/submit?example=protein-small">Open protein example</Link><SubmitJobForm />
   </LanguageProvider></MemoryRouter>);
   const user = userEvent.setup();
-  await screen.findByText('Loaded 4 synthetic protein sequences');
+  await screen.findByText(myoglobinLoaded);
   const paste = screen.getByLabelText('FASTA sequences');
   const draft = '>my_protein\nMKEF';
   fireEvent.change(paste, { target: { value: draft } });
@@ -154,7 +173,7 @@ it('honors repeated example links and a change of input tab while replacement is
   expect(screen.getByRole('button', { name: 'Replace input' })).toBeVisible();
   await user.click(screen.getByRole('tab', { name: 'Upload File' }));
   expect(screen.queryByRole('button', { name: 'Replace input' })).not.toBeInTheDocument();
-  expect(screen.queryByText('Loaded 4 synthetic protein sequences')).not.toBeInTheDocument();
+  expect(screen.queryByText(myoglobinLoaded)).not.toBeInTheDocument();
   expect(submitButton()).toBeDisabled();
   await user.click(screen.getByRole('tab', { name: 'Paste FASTA' }));
   expect(paste).toHaveValue(draft);

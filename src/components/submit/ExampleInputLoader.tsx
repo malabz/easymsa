@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Loader2 } from "lucide-react";
 import { loadExampleInput } from "../../lib/examples";
-import proteinExample from "../../lib/submit/protein-small.faa?raw";
+import { myoglobinExampleFile } from "../../lib/submit/myoglobinExample";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { workspaceText } from "../../lib/i18n/workspace";
 import type { InputMethod } from "../../lib/types/job";
@@ -43,7 +43,7 @@ export function ExampleInputLoader({ kind, inputMethod, disabled, onLoad, hasInp
     pendingCallback.current?.(true);
     try {
       const file = kind === "protein"
-        ? new File([proteinExample], "protein-small.faa", { type: "text/plain" })
+        ? myoglobinExampleFile()
         : (await loadExampleInput(id)).file;
       if (mounted.current) {
         await callback.current(file);

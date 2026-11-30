@@ -12,6 +12,7 @@ import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { defaultJobName, taskMetadataSchema } from "../../lib/submit/taskMetadata";
 import { readInputText } from "../../lib/submit/readInputText";
+import { myoglobinSourceUrl } from "../../lib/submit/myoglobinExample";
 import { apiErrorMessage } from "../../lib/i18n/apiErrors";
 import { createJob } from "../../lib/api/jobs";
 import { jobRoute } from "../../lib/api/tokens";
@@ -398,7 +399,10 @@ export function SubmitJobForm() {
             <CheckCircle2 size={16} aria-hidden="true" />
             <div><strong>{protein ? p.sampleLoaded : t.exampleLoaded}</strong><p>{protein ? p.sampleDescription : t.exampleSettingsApplied}</p>
               <div className="submission-example-actions">
-                {!protein && <Link to="/examples/alignment-small">{t.exampleResult}</Link>}
+                {protein ? <>
+                  <a href={myoglobinSourceUrl} target="_blank" rel="noreferrer">{p.sampleSource}</a>
+                  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+                </> : <Link to="/examples/alignment-small">{t.exampleResult}</Link>}
                 {(protein || exampleSnapshot) && <button type="button" className="work-link" title={protein ? undefined : t.exampleUndoHint} onClick={undoExample}>{t.undoExample}</button>}
               </div>
             </div>
