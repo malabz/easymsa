@@ -90,7 +90,7 @@ export const DEFAULT_QC_THRESHOLDS: QcThresholds = {
 
 const workspaceV2Schema = z.object({
   schema: z.literal(WORKSPACE_SCHEMA),
-  analysisSemantics: z.literal(ANALYSIS_SEMANTICS),
+  analysisSemantics: z.enum([ANALYSIS_SEMANTICS, "protein-v1"]),
   source: z.object({
     fingerprint: z.string().min(8),
     sequenceCount: z.number().int().nonnegative(),
@@ -99,7 +99,7 @@ const workspaceV2Schema = z.object({
   view: z.object({
     activeTracks: z.array(z.enum(["conservation", "gap", "coverage", "entropy"])),
     analysisScope: z.enum(["all", "visible", "selected"]),
-    colorScheme: z.enum(["nucleotide", "purinePyrimidine", "conservation"]),
+    colorScheme: z.enum(["protein", "nucleotide", "purinePyrimidine", "conservation"]),
     consensusMode: z.enum(["majority", "iupac"]),
     coordinateMode: z.enum(["alignment", "reference"]),
     density: z.enum(["comfortable", "compact"]),

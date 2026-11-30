@@ -176,7 +176,6 @@ export function RealignPage() {
               <CheckCircle2 size={16} aria-hidden="true" /><span>{w.exampleLoaded}</span>
               <Link to="/examples/realignment-small">{w.exampleResult}</Link>
             </div>}
-            <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
             <div className="submission-input-notes">
               <Link className="work-link" to={HELP_LINKS.realign}>{w.help}</Link>
               <p className="submission-audit-note"><ShieldCheck size={14} aria-hidden="true" />{locale === "zh" ? "初始结果会保留。" : "The initial alignment is retained."}</p>
@@ -185,6 +184,7 @@ export function RealignPage() {
           <div className="work-settings" aria-label={w.settings} ref={settingsRef}>
             <h2 className="submission-settings-heading">{w.settings}</h2>
             <div className="submission-metadata"><TaskMetadataFields register={register} errors={errors} disabled={busy} onSuggestName={suggestName} /></div>
+            <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
             <details className="work-parameters group">
               <summary><span><SlidersHorizontal size={16} />{locale === "zh" ? "高级设置" : "Advanced settings"}</span><ChevronDown size={16} className="group-open:rotate-180" /></summary>
               <div className="work-field py-3">

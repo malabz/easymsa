@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -105,34 +106,39 @@ describe("MsaViewerRoot scientific workspace", () => {
     expect(accessibility.violations).toEqual([]);
   });
 
-  it("colors protein residues by class and keeps nucleotide-only controls out of the viewer", () => {
+  it("enables the scientific workspace and its exports for an aligned protein", async () => {
     renderViewer(alignment([
       { id: "protein-a", rowKey: "row:a", sequence: "MELK" },
       { id: "protein-b", rowKey: "row:b", sequence: "MQLK" }
     ], {
       alphabet: "protein",
-      alignmentMode: "neutral"
+      alignmentMode: "aligned"
     }));
 
-    expect(screen.getByText(/Residues are colored by amino acid class/)).not.toBeNull();
-    expect(screen.getByLabelText("Amino acids colored by residue class")).not.toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Statistics scope" })).toBeNull();
-    expect(screen.queryByRole("searchbox", { name: "Search DNA\/RNA motif" })).toBeNull();
-    expect(screen.queryByText("Set as reference")).toBeNull();
-    expect(screen.queryByText("Color legend")).toBeNull();
+    await waitFor(() => expect(document.querySelector("[data-msa-status]")?.getAttribute("data-msa-analysis-status")).toBe("ready"));
+    expect(screen.getByLabelText("Amino acids colored by residue class")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compare" })).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Peptide motif" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Display" }));
-    expect(screen.queryByText("Export region consensus")).toBeNull();
+    const palette = screen.getByRole("combobox", { name: "Color scheme" });
+    expect(palette).toHaveValue("protein");
+    fireEvent.change(palette, { target: { value: "conservation" } });
+    expect(palette).toHaveValue("conservation");
+    expect(screen.queryByRole("option", { name: /purine/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect(screen.queryByText(/^Reference$/)).toBeNull();
-    expect(screen.queryByText("Reference position")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Statistics scope" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence checks" }));
+    expect(screen.getByRole("button", { name: "Expand full table" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
 
     fireEvent.click(document.querySelector(".msa-export-menu summary")!);
     fireEvent.click(screen.getByRole("button", { name: "Export image" }));
-    expect(screen.queryByLabelText("Active analysis tracks")).toBeNull();
-    expect(screen.queryByLabelText("Consensus")).toBeNull();
-    expect((screen.getByLabelText("Color legend") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText("Active analysis tracks")).toBeEnabled();
+    expect(screen.getByLabelText("Consensus")).toBeEnabled();
+    expect(screen.getByLabelText("Amino acid composition")).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: "Color legend" })).toBeChecked();
   });
 
   it("reports duplicate headers while keeping content-derived row identities", async () => {

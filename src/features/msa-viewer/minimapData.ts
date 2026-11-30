@@ -2,11 +2,12 @@ import { drainTask, type CooperativeTask } from "./cooperativeTask";
 import { classifyDifference } from './analysis';
 import { differenceColorStyle } from './differenceColors';
 import { rowKeyForSequence } from './alignmentModel';
-import type { MSASequence } from '../../lib/types/msa';
+import type { MSASequence, SequenceAlphabet } from '../../lib/types/msa';
 import { msaCellColorStyle, type MSAColorScheme } from '../msa-export/exportColors';
 import { columnColorContextAtPosition, positionAt } from './columnStatsStore';
 import type { ColumnPositionView, ColumnStatsStoreV2 } from './types';
 export type MinimapInput = {
+  alphabet?: SequenceAlphabet;
   rows: MSASequence[]; sourceRows?: MSASequence[]; positions: ColumnPositionView; scheme: MSAColorScheme;
   store: ColumnStatsStoreV2 | null; width?: number; height?: number;
   layout?: 'vertical' | 'horizontal';
@@ -50,7 +51,7 @@ function* calculateImages(input: MinimapInput, sizes: Size[]): CooperativeTask<M
         let rgb = colors.get(base);
         if (!rgb) {
           const hex = compare[r] && reference
-            ? differenceColorStyle(classifyDifference(base, reference.sequence[column.position - 1] ?? '')).background
+            ? differenceColorStyle(classifyDifference(base, reference.sequence[column.position - 1] ?? '', input.alphabet)).background
             : msaCellColorStyle(base, scheme, column.context).background;
           rgb = palette.get(hex);
           if (!rgb) { rgb = /^#[\da-f]{6}$/i.test(hex) ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255]; palette.set(hex, rgb); }

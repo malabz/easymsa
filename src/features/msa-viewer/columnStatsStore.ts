@@ -9,6 +9,12 @@ import {
   COLUMN_STATS_STORE_VERSION
 } from "./types";
 
+import { AMINO_ACIDS, PROTEIN_ENTROPY_MAX } from "./aminoAcids";
+
+export function entropyScale(store: ColumnStatsStoreV2) {
+  return store.aminoAcidCounts ? PROTEIN_ENTROPY_MAX : 2;
+}
+
 const STORE_ARRAY_KEYS = [
   "canonicalCounts",
   "nucleotideCounts",
@@ -40,6 +46,9 @@ export function assertColumnStatsStore(
     throw new TypeError("Column statistics store metadata is invalid.");
   }
   const expectedLength = store.length;
+  if (store.aminoAcidCounts !== undefined && (Object.prototype.toString.call(store.aminoAcidCounts) !== "[object Uint32Array]" || store.aminoAcidCounts.length !== expectedLength * AMINO_ACIDS.length)) {
+    throw new TypeError("Column statistics amino acid counts are invalid.");
+  }
   const expectedTags: Record<(typeof STORE_ARRAY_KEYS)[number], string> = {
     canonicalCounts: "[object Uint32Array]",
     nucleotideCounts: "[object Uint32Array]",
@@ -56,7 +65,7 @@ export function assertColumnStatsStore(
     if (
       !ArrayBuffer.isView(array) ||
       Object.prototype.toString.call(array) !== expectedTags[key] ||
-      array.length !== expectedLength * (key === "nucleotideCounts" ? 4 : 1)
+      array.length !== expectedLength * (key === "nucleotideCounts" ? (store.aminoAcidCounts ? 0 : 4) : 1)
     ) {
       throw new TypeError(`Column statistics store field ${key} is invalid.`);
     }
@@ -72,9 +81,10 @@ export function assertColumnStatsStore(
   const validated = store as ColumnStatsStoreV2;
   for (let index = 0; index < expectedLength; index += 1) {
     const canonical = validated.canonicalCounts[index];
-    const bases = validated.nucleotideCounts.subarray(index * 4, index * 4 + 4);
+    const stride = validated.aminoAcidCounts ? AMINO_ACIDS.length : 4;
+    const bases = (validated.aminoAcidCounts ?? validated.nucleotideCounts).subarray(index * stride, (index + 1) * stride);
     if (bases.reduce((sum, value) => sum + value, 0) !== canonical) {
-      throw new TypeError(`Column ${index + 1} nucleotide counts are inconsistent.`);
+      throw new TypeError(`Column ${index + 1} residue counts are inconsistent.`);
     }
     const ambiguity = validated.ambiguityCounts[index];
     const unknown = validated.unknownCounts[index];
@@ -118,7 +128,7 @@ export function columnStatsAtIndex(
   const conservation = informative
     ? store.dominantCounts[index] / canonicalCount
     : null;
-  const normalizedEntropy = entropyBits === null ? null : entropyBits / 2;
+  const normalizedEntropy = entropyBits === null ? null : entropyBits / entropyScale(store);
   const consensusBase = store.majorityConsensus[index] ?? "N";
   return {
     position: index + 1,
@@ -130,7 +140,7 @@ export function columnStatsAtIndex(
     informativeCoverage: fraction(canonicalCount, store.totalRows),
     ambiguityFraction: fraction(ambiguityCount, store.totalRows),
     unknownFraction: fraction(unknownCount, store.totalRows),
-    gcFraction: informative ? store.gcCounts[index] / canonicalCount : null,
+    gcFraction: !store.aminoAcidCounts && informative ? store.gcCounts[index] / canonicalCount : null,
     entropyBits,
     normalizedEntropy,
     hasInformativeBases: informative,
@@ -191,7 +201,7 @@ export function columnMetricAtIndex(
     return fraction(store.ambiguityCounts[index], totalRows);
   }
   const entropy = store.entropyBits[index];
-  return Number.isNaN(entropy) ? null : entropy / 2;
+  return Number.isNaN(entropy) ? null : entropy / entropyScale(store);
 }
 
 export function columnColorContextAtPosition(
@@ -233,6 +243,7 @@ export function columnStatsStoreTransferables(store: ColumnStatsStoreV2) {
     const buffer = store[key].buffer;
     if (buffer instanceof ArrayBuffer) buffers.add(buffer);
   }
+  if (store.aminoAcidCounts?.buffer instanceof ArrayBuffer) buffers.add(store.aminoAcidCounts.buffer);
   return Array.from(buffers);
 }
 

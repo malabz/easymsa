@@ -50,6 +50,7 @@ it('starts with gzip off and can cancel compression and retry with the original 
   vi.stubGlobal('Worker', class { terminate = terminate; postMessage = postMessage; });
   show();
   const user = await validInput();
+  expect(gzipOption().closest(".work-settings")).not.toBeNull();
   expect(gzipOption()).not.toBeChecked();
   await user.click(gzipOption());
   await user.click(submitButton());

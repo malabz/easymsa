@@ -6,6 +6,41 @@ import { loadViewerFasta, prepareViewerPage, openQc, runRowAction } from './help
 const fixture = '>alpha sample 中文 description\nACGT-ACG\n>beta second sample\nAC-TTACG\n>gamma long description\nACGT-ACG';
 test.beforeEach(async ({page}) => { await prepareViewerPage(page); });
 
+test('protein comparison, motif search, composition and exported column statistics agree', async ({page}) => {
+  await loadViewerFasta(page, '>first\nMDEU-\n>second\nMNEU-\n>third\nMDQT-');
+  await expect(page.locator('[data-msa-status]')).toHaveAttribute('data-msa-analysis-status','ready');
+  await page.getByRole('button', {name:'Compare', exact:true}).click();
+  await page.getByLabel('Choose a reference sequence').selectOption({label:'first'});
+  await page.getByRole('button', {name:'Start comparison'}).click();
+  await expect(page.getByRole('checkbox', {name:'Highlight different amino acids', exact:true})).toBeChecked();
+  await page.getByRole('button', {name:'Close panel'}).click();
+  // Unlike nucleotide U/T, selenocysteine and threonine are a substitution.
+  await expect(page.getByLabel('third; Position 4; T', {exact:true})).toHaveClass(/bg-pink-100/);
+  await page.getByLabel('Search and navigation type').selectOption('motif');
+  await page.getByRole('searchbox', {name:'Peptide motif'}).fill('EU');
+  await expect(page.locator('[data-msa-motif-status]')).toHaveAttribute('data-msa-motif-total','2');
+  const logo = page.getByRole('img', {name:'Amino acid composition, 0–100%'});
+  await expect(logo).toBeVisible();
+  await expect(logo.locator('g > title').nth(3)).toHaveText(/T: 1\/3 .*U: 2\/3/);
+
+  await page.locator('.msa-export-menu > summary').click();
+  await page.getByRole('button', {name:'Export image'}).click();
+  const dialog = page.getByRole('dialog', {name:'Export alignment'});
+  await dialog.locator('summary').filter({hasText:'More image options'}).click();
+  await dialog.getByLabel('Amino acid composition').check();
+  await dialog.getByLabel('Active analysis tracks').check();
+  const downloaded = page.waitForEvent('download');
+  await dialog.getByRole('button', {name:'Export', exact:true}).click();
+  const zip = unzipSync(await readFile((await (await downloaded).path())!));
+  const manifest = JSON.parse(strFromU8(zip['manifest.json']));
+  expect(manifest.analysis).toMatchObject({enabled:true, semantics:'protein-v1', policies:{tiTv:'not-applicable'}});
+  const table = strFromU8(zip['columns.tsv']).trim().split('\n').map(line => line.split('\t'));
+  const names = table.shift()!;
+  const values = table.map(row => Object.fromEntries(names.map((key, i) => [key,row[i]])));
+  expect(values[3]).toMatchObject({alignment_position:'4', consensus_residue:'U', conservation:'0.666667', gap_fraction:'0'});
+  expect(values[4]).toMatchObject({alignment_position:'5', consensus_residue:'X', conservation:'', gap_fraction:'1'});
+});
+
 test('name search locates full headers without filtering, and explicitly reveals hidden rows', async ({page}) => {
   await loadViewerFasta(page, fixture);
   const query = page.getByRole('searchbox', {name:'Search sequence name'});

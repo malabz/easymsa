@@ -95,7 +95,7 @@ describe("MSA viewer alignment model", () => {
     );
   });
 
-  it("describes aligned, unequal raw, and scientifically neutral inputs", () => {
+  it("describes aligned nucleotides, aligned proteins and unequal raw inputs", () => {
     const aligned = buildAlignmentDescriptor(
       [
         { id: "a", sequence: "ACGT" },
@@ -110,7 +110,7 @@ describe("MSA viewer alignment model", () => {
       ],
       { sourceKind: "pasted", sourceName: "pasted sequences" }
     );
-    const neutral = buildAlignmentDescriptor(
+    const protein = buildAlignmentDescriptor(
       [
         { id: "a", sequence: "MELK" },
         { id: "b", sequence: "M-LK" }
@@ -137,9 +137,9 @@ describe("MSA viewer alignment model", () => {
       alignmentLength: 4
     });
     expect(rawUnequal.warnings).toContain("unequal_sequence_lengths");
-    expect(neutral).toMatchObject({
+    expect(protein).toMatchObject({
       alphabet: "protein",
-      alignmentMode: "neutral"
+      alignmentMode: "aligned"
     });
   });
 

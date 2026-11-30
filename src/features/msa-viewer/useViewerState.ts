@@ -51,6 +51,7 @@ export type ViewerStateOptions = {
 
 type ResolvedViewerSource = WorkspaceSourceIdentity & {
   signature: string;
+  previousStorageKey?: string;
   rowKeys: string[];
   rows: Array<{ id: string; rowKey: string }>;
   sourceType: "server-job" | "local-file" | "pasted" | "public-example";
@@ -164,6 +165,8 @@ export function resolveViewerSource(
       0
     );
   const sequenceCount = descriptor?.sequenceCount ?? input.rows.length;
+  const scopedKey = input.workspaceScope ? `${input.workspaceScope}:${fingerprint}` : undefined;
+  const protein = descriptor?.alphabet === "protein";
   const storage = input.storage === undefined
     ? resolveBrowserStorage()
     : input.storage;
@@ -172,8 +175,10 @@ export function resolveViewerSource(
     fingerprint,
     sequenceCount,
     alignmentLength,
-    signature: `${input.workspaceScope ?? ""}:${fingerprint}:${sequenceCount}:${alignmentLength}`,
-    storageKey: input.workspaceScope ? `${input.workspaceScope}:${fingerprint}` : undefined,
+    signature: `${input.workspaceScope ?? ""}:${fingerprint}:${sequenceCount}:${alignmentLength}:${descriptor?.alphabet ?? ""}`,
+    protein,
+    previousStorageKey: protein ? scopedKey ?? fingerprint : undefined,
+    storageKey: protein ? `${scopedKey ?? fingerprint}:protein` : scopedKey,
     rowKeys: rows.map((row) => row.rowKey),
     rows,
     sourceType: input.sourceType ?? sourceKindFromDescriptor(descriptor),
@@ -187,18 +192,23 @@ function loadInitialViewerState(source: ResolvedViewerSource): ViewerState {
   const preferences = source.storage
     ? migrateLegacyPreferences(source.storage) ?? {}
     : {};
-  let state = defaultViewerState({...preferences,density:"compact"});
+  let state = defaultViewerState({
+    ...preferences, density: "compact",
+    colorScheme: source.protein ? "protein" : preferences.colorScheme ?? DEFAULT_VIEWER_PREFERENCES.colorScheme
+  });
   const snapshot = source.storage
     ? loadWorkspaceSnapshot(source.storage, source.storageKey ?? source.fingerprint) ??
-      (source.storageKey ? claimLegacyWorkspaceSnapshot(source.storage, source.fingerprint, source.storageKey) : null)
+      (source.previousStorageKey ? loadWorkspaceSnapshot(source.storage, source.previousStorageKey) :
+        source.storageKey ? claimLegacyWorkspaceSnapshot(source.storage, source.fingerprint, source.storageKey) : null)
     : null;
 
   if (
     snapshot &&
+    (!source.protein || snapshot.analysisSemantics === "protein-v1" || snapshot.view.activeTracks.length === 0) &&
     snapshot.source.sequenceCount === source.sequenceCount &&
     snapshot.source.alignmentLength === source.alignmentLength
   ) {
-    return viewerStateFromSnapshot(state, snapshot, source.rowKeys);
+    return viewerStateFromSnapshot(state, snapshot, source.rowKeys, source.protein);
   }
 
   if (source.storage) {
@@ -257,6 +267,7 @@ export type ViewerAction =
   | {
       type: "restoreSnapshot";
       snapshot: MsaWorkspaceSnapshotV2;
+      protein?: boolean;
       validRowKeys: Iterable<string>;
     };
 
@@ -447,7 +458,7 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     };
   }
   if (action.type === "restoreSnapshot") {
-    return viewerStateFromSnapshot(state, action.snapshot, action.validRowKeys);
+    return viewerStateFromSnapshot(state, action.snapshot, action.validRowKeys, action.protein);
   }
   return state;
 }
@@ -501,10 +512,11 @@ export function useViewerState(input: string | ViewerStateOptions) {
     () => ({
       fingerprint: source.fingerprint,
       storageKey: source.storageKey,
+      protein: source.protein,
       sequenceCount: source.sequenceCount,
       alignmentLength: source.alignmentLength
     }),
-    [source.alignmentLength, source.fingerprint, source.sequenceCount, source.storageKey]
+    [source.alignmentLength, source.fingerprint, source.sequenceCount, source.storageKey, source.protein]
   );
   const validRowKeySignature = source.rowKeys.join("\u0000");
   const validRowKeys = useMemo(
@@ -514,8 +526,8 @@ export function useViewerState(input: string | ViewerStateOptions) {
   );
   const onRestore = useCallback(
     (snapshot: MsaWorkspaceSnapshotV2) =>
-      dispatch({ type: "restoreSnapshot", snapshot, validRowKeys }),
-    [dispatch, validRowKeys]
+      dispatch({ type: "restoreSnapshot", snapshot, validRowKeys, protein: source.protein }),
+    [dispatch, validRowKeys, source.protein]
   );
   const workspace = useWorkspacePersistence({
     state: record.state,

@@ -1,5 +1,5 @@
 import { drainTask, type CooperativeTask } from "./cooperativeTask";
-import type { MSASequence } from "../../lib/types/msa";
+import type { MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import {
   searchIupacMotifMatchesCooperative,
   validateIupacMotif
@@ -46,6 +46,7 @@ export type MotifWorkerRequest =
       requestId: number;
       sourceFingerprint: string;
       sequences: MSASequence[];
+      alphabet?: SequenceAlphabet;
       query: string;
       matchMode: MotifMatchMode;
       strandMode: MotifStrandMode;
@@ -113,11 +114,13 @@ export function* calculateMotifSearchPayloadCooperative({
   sourceFingerprint,
   sequences,
   query: rawQuery,
+  alphabet,
   matchMode,
   strandMode,
   maxMatches
 }: Extract<MotifWorkerRequest, { type: "search" }>): CooperativeTask<MotifSearchPayloadV3> {
-  const validation = validateIupacMotif(rawQuery);
+  if (alphabet === "protein") strandMode = "forward";
+  const validation = validateIupacMotif(rawQuery, alphabet);
   if (!validation.valid) {
     throw new MotifWorkerError(
       "MOTIF_INVALID",
@@ -144,6 +147,7 @@ export function* calculateMotifSearchPayloadCooperative({
     const remaining = Math.max(0, resolvedLimit - matches.length);
     const result = yield* searchIupacMotifMatchesCooperative([row], query, {
       maxMatches: remaining,
+      alphabet,
       matchMode,
       strandMode,
       onMatch: (start) => { columnHitCounts[start - 1] += 1; if (columnFirstRows[start - 1] < 0) columnFirstRows[start - 1] = index; }

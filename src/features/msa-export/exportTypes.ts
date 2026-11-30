@@ -1,4 +1,4 @@
-import type { MSAResult, MSASequence } from "../../lib/types/msa";
+import type { MSAResult, MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import type { SerializableMsaViewerContext } from "../msa-viewer/viewerContext";
 import type { AnalysisScope, ConservationScale } from "../msa-viewer/types";
 import type { ColumnStatsStoreV2 } from "../msa-viewer/types";
@@ -215,6 +215,7 @@ export type ExportPreflightResult = {
 };
 
 export type MsaExportLayout = {
+  alphabet?: SequenceAlphabet;
   conservationScale?: ConservationScale;
   alignment: MSAResult;
   options: SupportedMsaExportOptions;

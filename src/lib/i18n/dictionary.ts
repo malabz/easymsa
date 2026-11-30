@@ -505,7 +505,7 @@ const zh = { viewerWorkflow: viewerWorkflowZh,
       noColumns: "当前列过滤没有匹配的列。",
       calculating: "正在后台计算大规模比对的保守性统计",
       neutralTitle: "仅浏览序列",
-      neutralDescription: "可浏览、搜索名称和下载原始 FASTA；此输入不提供核酸统计。",
+      neutralDescription: "可浏览序列、搜索名称并下载原始 FASTA。统计需要等长、字符有效的比对。",
       stageTwo: {
         advanced: "高级视图与导出",
         commandBar: "MSA 比对工作区命令栏",
@@ -712,7 +712,7 @@ const zh = { viewerWorkflow: viewerWorkflowZh,
           unknown: "未知序列类型"
         },
         alignmentModes: {
-          aligned: "等长核酸比对",
+          aligned: "等长序列比对",
           rawUnequal: "非等长原始序列",
           neutral: "仅浏览序列"
         },
@@ -723,12 +723,12 @@ const zh = { viewerWorkflow: viewerWorkflowZh,
           browserContentHash: "服务器结果只记录浏览器取得内容的规范化比对哈希，不代表服务端原文件哈希。"
         },
         neutralTitle: "仅浏览序列",
-        neutralDescription: "可浏览、搜索名称和下载原始 FASTA；此输入不提供核酸统计。",
+        neutralDescription: "可浏览序列、搜索名称并下载原始 FASTA。统计需要等长、字符有效的比对。",
         neutralReasons: {
           protein: "当前按氨基酸类别着色。可查看序列、定位列并导出选区。",
           unknown: "无法识别序列类型，仅支持浏览。",
           rawUnequal: "序列长度不一致，当前按原始序列显示。",
-          invalidSymbols: "输入含非法字符；请修正输入后再运行核酸分析。"
+          invalidSymbols: "输入含不支持的字符，请修正后重新打开比对。"
         },
         scopeRows: "统计范围：{scope}，{count} 条序列",
         unavailable: "不可用",
@@ -1486,7 +1486,7 @@ const en: typeof zh = {
       noColumns: "No columns match the current column filter.",
       calculating: "Calculating conservation statistics in the background",
       neutralTitle: "Sequence browsing only",
-      neutralDescription: "Browse sequences, search names and download the original FASTA. Nucleotide statistics are unavailable for this input.",
+      neutralDescription: "Browse sequences, search names and download the original FASTA. Statistics require an equal-length alignment with supported characters.",
       stageTwo: {
         advanced: "Advanced view and export",
         commandBar: "MSA research workspace command bar",
@@ -1693,7 +1693,7 @@ const en: typeof zh = {
           unknown: "Unknown alphabet"
         },
         alignmentModes: {
-          aligned: "Equal-length nucleotide alignment",
+          aligned: "Equal-length sequence alignment",
           rawUnequal: "Raw unequal-length sequences",
           neutral: "Sequence browsing only"
         },
@@ -1704,12 +1704,12 @@ const en: typeof zh = {
           browserContentHash: "Server results record only the normalized hash of content received by the browser; it is not a hash of the original server file."
         },
         neutralTitle: "Sequence browsing only",
-        neutralDescription: "Browse sequences, search names and download the original FASTA. Nucleotide statistics are unavailable for this input.",
+        neutralDescription: "Browse sequences, search names and download the original FASTA. Statistics require an equal-length alignment with supported characters.",
         neutralReasons: {
           protein: "Residues are colored by amino acid class. Browse sequences, jump to a column, or export a selection.",
-          unknown: "The sequence type is unidentified. Browsing is available; nucleotide statistics are not.",
+          unknown: "The sequence type is unidentified. You can still browse the alignment.",
           rawUnequal: "Sequences have unequal lengths and are shown as raw sequences.",
-          invalidSymbols: "The input contains invalid symbols. Correct the input before running nucleotide analysis."
+          invalidSymbols: "The alignment contains unsupported characters. Correct the input and reopen it."
         },
         scopeRows: "Analysis: {scope}, {count} sequences",
         unavailable: "Not available",

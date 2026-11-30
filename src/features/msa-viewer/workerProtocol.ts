@@ -22,6 +22,9 @@ import type {
 } from "./types";
 import { COLUMN_STATS_FLAGS, COLUMN_STATS_STORE_VERSION } from "./types";
 
+import { AMINO_ACIDS, proteinDifference } from "./aminoAcids";
+import { entropyScale } from "./columnStatsStore";
+
 export const MSA_ANALYSIS_PROTOCOL_VERSION = 4 as const;
 export const MSA_ANALYSIS_SEMANTICS_VERSION = "nucleotide-v2" as const;
 
@@ -72,7 +75,7 @@ export type RowQcStatsV2 = RowQcStats & {
 };
 
 export type MsaAnalysisPayloadV4 = {
-  semanticsVersion: typeof MSA_ANALYSIS_SEMANTICS_VERSION;
+  semanticsVersion: typeof MSA_ANALYSIS_SEMANTICS_VERSION | "protein-v1";
   columnStoreVersion: typeof COLUMN_STATS_STORE_VERSION;
   sourceFingerprint: string;
   scope: AnalysisScope;
@@ -162,7 +165,7 @@ export function assertMsaAnalysisPayloadV4(
   }
   const payload = value as Partial<MsaAnalysisPayloadV4>;
   if (
-    payload.semanticsVersion !== MSA_ANALYSIS_SEMANTICS_VERSION ||
+    (payload.semanticsVersion !== MSA_ANALYSIS_SEMANTICS_VERSION && payload.semanticsVersion !== "protein-v1") ||
     payload.columnStoreVersion !== COLUMN_STATS_STORE_VERSION ||
     typeof payload.sourceFingerprint !== "string" ||
     !["all", "visible", "selected"].includes(payload.scope ?? "") ||
@@ -188,6 +191,7 @@ export function assertMsaAnalysisPayloadV4(
     );
   }
   if (
+    (payload.semanticsVersion === "protein-v1") !== Boolean(payload.columnStore.aminoAcidCounts) ||
     payload.consensus.majority !== payload.columnStore.majorityConsensus ||
     payload.consensus.iupac !== payload.columnStore.iupacConsensus
   ) {
@@ -222,26 +226,27 @@ function* assertAnalyzableInput(
       "The alignment length must be a non-negative integer."
     );
   }
-  if (alphabet === "protein" || alphabet === "unknown") {
+  if (alphabet === "unknown") {
     throw new MsaAnalysisWorkerError(
       "ANALYSIS_DISABLED_NEUTRAL",
-      "Nucleotide analysis is unavailable for this neutral alignment."
+      "Statistics are unavailable for an unidentified alphabet."
     );
   }
   if (sequences.length === 0) {
     return;
   }
   const invalid = new Set<string>();
+  const invalidSymbols = alphabet === "protein" ? /[^A-Z*-]/gu : /[^ACGTURYSWKMBDHVN-]/gu;
   let checkpoint = 0;
   for (const sequence of sequences) {
     const normalized = normalizeAlignmentSequence(sequence.sequence);
     if (normalized.length !== alignmentLength) {
       throw new MsaAnalysisWorkerError(
         "RAW_UNEQUAL_ALIGNMENT",
-        "Nucleotide analysis requires equal-length aligned sequences."
+        "Analysis requires equal-length aligned sequences."
       );
     }
-    for (const match of normalized.matchAll(/[^ACGTURYSWKMBDHVN-]/gu)) invalid.add(match[0]);
+    for (const match of normalized.matchAll(invalidSymbols)) invalid.add(match[0]);
     if ((++checkpoint & 127) === 0) yield;
   }
   if (invalid.size > 0) {
@@ -279,7 +284,7 @@ function buildOverviewBins(
       if (canonical > 0) {
         informativeCount += 1;
         conservation += store.dominantCounts[index] / canonical;
-        entropy += store.entropyBits[index] / 2;
+        entropy += store.entropyBits[index] / entropyScale(store);
       }
       coverage += store.totalRows > 0
         ? (canonical + store.ambiguityCounts[index] + store.unknownCounts[index]) /
@@ -322,6 +327,7 @@ function* addComparisonStats(
   comparisonTarget: RowReferenceQc["comparisonTarget"],
   comparisonRowKey: string | null,
   isComparisonTarget: boolean,
+  alphabet: SequenceAlphabet | undefined,
   informativeStore?: ColumnStatsStoreV2
 ): CooperativeTask<RowReferenceQc> {
   let validComparisonCount = 0;
@@ -335,20 +341,23 @@ function* addComparisonStats(
   let transversionCount = 0;
   const sequence = normalizeAlignmentSequence(row.sequence);
 
+  const protein = alphabet === "protein";
+  const canonical = protein ? (letter: string) => letter && AMINO_ACIDS.includes(letter) ? letter : null : normalizedCanonical;
   if (!isComparisonTarget) {
     for (let index = 0; index < comparator.length; index += 1) {
       if ((index & 8191) === 0) yield;
       if (informativeStore && informativeStore.canonicalCounts[index] === 0) continue;
       const observed = sequence[index] ?? "";
       const expected = comparator[index] ?? "";
-      const observedCanonical = normalizedCanonical(observed);
-      const expectedCanonical = normalizedCanonical(expected);
+      const observedCanonical = canonical(observed);
+      const expectedCanonical = canonical(expected);
       if (observedCanonical && expectedCanonical) {
         validComparisonCount += 1;
         if (observedCanonical === expectedCanonical) {
           matchCount += 1;
         } else {
           substitutionCount += 1;
+          if (protein) continue;
           if (isTransition(observedCanonical, expectedCanonical)) {
             transitionCount += 1;
           } else {
@@ -357,7 +366,7 @@ function* addComparisonStats(
         }
         continue;
       }
-      const difference = DIFFERENCES[observed.charCodeAt(0)]?.[expected.charCodeAt(0)] ?? classifyDifference(observed, expected);
+      const difference = protein ? proteinDifference(observed, expected) : DIFFERENCES[observed.charCodeAt(0)]?.[expected.charCodeAt(0)] ?? classifyDifference(observed, expected);
       if (difference === "empty" || difference === "unknown") {
         continue;
       }
@@ -437,6 +446,7 @@ function* buildRowQc(
       comparisonTarget,
       resolvedReferenceRowKey,
       isComparisonTarget,
+      alphabet,
       scopeConsensusInformativeStore
     );
     result.push({
@@ -490,7 +500,7 @@ export function* calculateMsaAnalysisPayloadV4Cooperative({
   const majority = analysis.columnStore.majorityConsensus;
   const iupac = analysis.columnStore.iupacConsensus;
   const columns: AnalysisColumns = {
-    semanticsVersion: MSA_ANALYSIS_SEMANTICS_VERSION,
+    semanticsVersion: alphabet === "protein" ? "protein-v1" : MSA_ANALYSIS_SEMANTICS_VERSION,
     columnStoreVersion: COLUMN_STATS_STORE_VERSION,
     sourceFingerprint,
     scope,

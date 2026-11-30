@@ -132,9 +132,9 @@ describe("MSA analysis worker protocol v4", () => {
 
   it.each([
     {
-      name: "neutral alphabet",
-      sequences: [{ id: "protein", rowKey: "p", sequence: "EF" }],
-      overrides: { alphabet: "protein" as const, alignmentLength: 2 },
+      name: "unknown alphabet",
+      sequences: [{ id: "unknown", rowKey: "p", sequence: "#?" }],
+      overrides: { alphabet: "unknown" as const, alignmentLength: 2 },
       code: "ANALYSIS_DISABLED_NEUTRAL"
     },
     {

@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { OverlayDialog } from "../../components/common/OverlayDialog";
+import { proteinText } from "../../lib/i18n/protein";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { cn } from "../../lib/utils/cn";
 import { classifyDifference } from "../msa-viewer/analysis";
@@ -151,7 +152,7 @@ function ExportThumbnail({ layout }: { layout: MsaExportLayout | null }) {
               const base = row.sequence[column.position - 1] ?? "";
               const referenceBase = layout.referenceSequence?.sequence[column.position - 1] ?? "";
               const style = layout.differenceMode && layout.referenceSequence
-                ? differenceColorStyle(classifyDifference(base, referenceBase))
+                ? differenceColorStyle(classifyDifference(base, referenceBase, layout.alphabet))
                 : msaCellColorStyle(base, layout.colorScheme, column.conservation);
               return (
                 <rect
@@ -457,7 +458,7 @@ export function ExportDialog({
                           />
                           <CheckboxRow
                             checked={Boolean(options.includeLogo)}
-                            label={d.viewerWorkflow.logo}
+                            label={layout?.alphabet === "protein" ? proteinText[locale].composition : d.viewerWorkflow.logo}
                             onChange={(checked) => onUpdate({ includeLogo: checked })}
                           />
                           <CheckboxRow

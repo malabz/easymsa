@@ -68,6 +68,7 @@ it('submits the gzip file produced for a pasted alignment when selected', async 
   show();
   const user = userEvent.setup();
   const option = screen.getByRole('checkbox', { name: 'Compress to gzip (.gz) before upload' });
+  expect(option.closest('.work-settings')).not.toBeNull();
   expect(option).not.toBeChecked();
   await user.type(screen.getByLabelText('FASTA sequences'), '>a\nAC-G\n>b\nACCG\n');
   await user.click(option);

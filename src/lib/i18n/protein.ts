@@ -10,6 +10,14 @@ export const proteinText = {
     alignHelp: "使用 align 进行全体序列的比对，适合较小的数据集。", superHelp: "使用 super5 先聚类再比对，适合序列较多的数据集。",
     alphabet: "每条蛋白质用一个 FASTA 标题，至少含一个氨基酸。接受大小写字母 A–Z，包括 B、J、O、U、X、Z。已有缺口（- 或 .）会在新比对中重新排列。请先去掉终止符（*）。",
     checking: "正在检查氨基酸字符…", valid: "氨基酸字符检查通过。", serverCheck: "服务器将在解压后检查完整的蛋白质 FASTA。",
+    composition: "氨基酸组成", residue: "氨基酸", dominantResidue: "主要氨基酸", ambiguousConsensus: "简并氨基酸共识",
+    touchHint: "轻点氨基酸查看详情；开启范围选择后可拖动选区。",
+    ambiguity: "简并氨基酸", ambiguityFraction: "简并氨基酸比例", ambiguityFilter: "简并氨基酸不超过（%）", ambiguityRule: "标记简并氨基酸超过（%）", consensusTie: "多种氨基酸并列最多",
+    motif: "氨基酸片段", motifHint: "例如 HG 或 LFT", motifError: "片段中有不支持的氨基酸字符：{characters}",
+    referenceHint: "选择一条对照序列，查看其他序列在哪些位置发生了氨基酸替换、插入或缺失。", highlight: "突出与对照不同的氨基酸",
+    noSelection: "点击氨基酸查看该列组成。按住 Shift 点击可选择区间，方向键可移动选区。",
+    informativeCoverage: "可确定的氨基酸比例", entropy: "氨基酸多样性（0–1）", averageEntropy: "平均氨基酸多样性（0–1）",
+    entropyFilter: "氨基酸多样性不超过（0–1）", variant: "差异氨基酸",
     colors: "氨基酸按残基类别着色", acidic: "酸性", basic: "碱性", polar: "极性", hydrophobic: "疏水", special: "G / P", other: "其他"
   },
   en: {
@@ -23,6 +31,14 @@ export const proteinText = {
     alignHelp: "Use align for all-pairs alignment on smaller datasets.", superHelp: "Use super5 to cluster sequences before alignment on larger datasets.",
     alphabet: "Each FASTA record needs a header and at least one amino acid. Upper- and lowercase letters A–Z are accepted, including B, J, O, U, X and Z. Existing gaps (- or .) are realigned. Remove stop markers (*) before submission.",
     checking: "Checking amino acid letters…", valid: "Amino acid check passed.", serverCheck: "The server checks the complete protein FASTA after extraction.",
+    composition: "Amino acid composition", residue: "Amino acid", dominantResidue: "Dominant residue", ambiguousConsensus: "Ambiguity-code consensus",
+    touchHint: "Tap a residue for details. Turn on region selection to drag a selection.",
+    ambiguity: "Ambiguous residues", ambiguityFraction: "Ambiguous residue fraction", ambiguityFilter: "Ambiguous residues at most (%)", ambiguityRule: "Flag ambiguous residues above (%)", consensusTie: "Several residues share the highest count",
+    motif: "Peptide motif", motifHint: "e.g. HG or LFT", motifError: "Unsupported amino acid characters: {characters}",
+    referenceHint: "Choose a reference to see amino acid substitutions, insertions and deletions in the other sequences.", highlight: "Highlight different amino acids",
+    noSelection: "Click a residue to inspect the column. Shift-click to select a range and use the arrow keys to move the selection.",
+    informativeCoverage: "Unambiguous amino acid fraction", entropy: "Amino acid diversity (0–1)", averageEntropy: "Mean amino acid diversity (0–1)",
+    entropyFilter: "Amino acid diversity at most (0–1)", variant: "Variant residue",
     colors: "Amino acids colored by residue class", acidic: "Acidic", basic: "Basic", polar: "Polar", hydrophobic: "Hydrophobic", special: "G / P", other: "Other"
   }
 } as const;

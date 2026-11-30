@@ -78,7 +78,7 @@ describe("alignment input worker protocol v1", () => {
     expect(result.descriptor?.warnings).toContain("dot_gap_normalized");
   });
 
-  it("keeps an A/C/G/T-only .faa in protein neutral mode", async () => {
+  it("uses protein statistics even for an A/C/G/T-only .faa", async () => {
     const result = await processMsaInputRequest({
       ...textRequest(">p1\nACGT\n>p2\nACGT", "looks-like-dna.faa"),
       sourceKind: "local-file",
@@ -86,7 +86,7 @@ describe("alignment input worker protocol v1", () => {
     });
 
     expect(result.descriptor?.alphabet).toBe("protein");
-    expect(result.descriptor?.alignmentMode).toBe("neutral");
+    expect(result.descriptor?.alignmentMode).toBe("aligned");
   });
 
   it("uses content inference for pasted input and does not claim a raw-file hash", async () => {

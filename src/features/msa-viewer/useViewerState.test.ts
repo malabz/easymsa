@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { buildAlignmentDescriptor } from "./alignmentModel";
 import {
   createInitialViewerState,
   useViewerState,
@@ -100,6 +101,36 @@ describe("viewerReducer", () => {
 });
 
 describe("useViewerState source isolation", () => {
+  it("upgrades old protein views, preserves selection and keeps DNA and protein preferences independent", () => {
+    const descriptor = buildAlignmentDescriptor(rows, {
+      sourceKind: "local-file", sourceName: "overlap.faa", declaredAlphabet: "protein"
+    });
+    const input = {rows, sourceFingerprint: "overlap-content", workspaceScope: "local-file"};
+    const old = renderHook(() => useViewerState(input));
+    act(() => old.result.current.dispatch({type:"patch",patch:{
+      activeTracks:[], selectedRowKeys:new Set(["row-2"]), zoomLevel:1.5
+    }}));
+    const oldFile = old.result.current.exportWorkspace();
+    old.unmount();
+
+    const protein = renderHook(() => useViewerState({...input,descriptor}));
+    expect(protein.result.current.state.activeTracks).toEqual(["conservation","gap"]);
+    expect(protein.result.current.state.selectedRowKeys).toEqual(new Set(["row-2"]));
+    expect(protein.result.current.state.colorScheme).toBe("protein");
+    act(() => { expect(protein.result.current.importWorkspace(oldFile).ok).toBe(true); });
+    expect(protein.result.current.state.activeTracks).toEqual(["conservation","gap"]);
+    act(() => protein.result.current.dispatch({type:"patch",patch:{activeTracks:[],zoomLevel:2}}));
+    expect(JSON.parse(protein.result.current.exportWorkspace()).analysisSemantics).toBe("protein-v1");
+    protein.unmount();
+
+    const dna = createInitialViewerState(input);
+    expect(dna.zoomLevel).toBe(1.5);
+    expect(dna.colorScheme).toBe("nucleotide");
+    const restoredProtein = createInitialViewerState({...input,descriptor});
+    expect(restoredProtein.activeTracks).toEqual([]);
+    expect(restoredProtein.zoomLevel).toBe(2);
+  });
+
   it("isolates identical content by job/stage while accepting matching legacy workspace files", () => {
     const first = renderHook(() => useViewerState({rows,sourceFingerprint:"same-content",workspaceScope:"job:first:initial"}));
     act(() => first.result.current.dispatch({type:"patch",patch:{zoomLevel:1.5,settingsOpen:true}}));

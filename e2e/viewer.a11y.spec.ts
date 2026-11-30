@@ -153,19 +153,20 @@ test("axe covers immersive and Canvas browsing", async ({ page }) => {
 
 
 
-test("axe and semantics cover protein neutral and raw-unequal modes", async ({ page }) => {
+test("axe and semantics cover the protein workbench and raw-unequal browsing", async ({ page }) => {
 
   await loadViewerFasta(page, proteinFixture());
 
   await expect(page.locator("[data-msa-status='true']"))
 
-    .toHaveAttribute("data-msa-analysis-status", "disabled");
+    .toHaveAttribute("data-msa-analysis-status", "ready");
 
-  await expect(page.getByText(/Sequence browsing only/).first()).toBeVisible();
+  await expect(page.getByRole("rowheader", {name: /Conservation/})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Compare"})).toBeEnabled();
+  await expect(page.getByRole("option", {name: "Peptide motif"})).toBeAttached();
+  await expect(page.getByText(/^(GC content|Ti\/Tv)$/)).toHaveCount(0);
 
-  await expect(page.getByText(/^(GC content|Ti\/Tv|Conservation)$/)).toHaveCount(0);
-
-  await expectAxeClean(page, "protein-neutral");
+  await expectAxeClean(page, "protein-workbench");
 
 
 

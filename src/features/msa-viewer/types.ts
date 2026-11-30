@@ -81,7 +81,7 @@ export const COLUMN_STATS_FLAGS = {
 } as const;
 
 /**
- * Compact, alignment-indexed sufficient statistics for nucleotide-v2.
+ * Compact, alignment-indexed sufficient statistics for nucleotide or protein alignments.
  *
  * Arrays are immutable by convention after construction. IEEE NaN is used
  * only inside `entropyBits` for scientifically unavailable columns; public
@@ -94,6 +94,8 @@ export type ColumnStatsStoreV2 = {
   readonly canonicalCounts: Uint32Array;
   /** Packed A, C, G, T/U counts, four entries per original alignment column. */
   readonly nucleotideCounts: Uint32Array;
+  /** When present, packed counts follow AMINO_ACIDS order and nucleotideCounts is empty. */
+  readonly aminoAcidCounts?: Uint32Array;
   readonly ambiguityCounts: Uint32Array;
   readonly unknownCounts: Uint32Array;
   readonly gapCounts: Uint32Array;
@@ -176,7 +178,7 @@ export type AlignmentOverviewBase =
   | "gap";
 
 export type AlignmentOverviewStats = {
-  baseCounts: Record<AlignmentOverviewBase, number>;
+  baseCounts: Record<string, number>;
   totalCells: number;
   observedResidues: number;
   informativeResidues?: number;
@@ -251,7 +253,7 @@ export type ConservationScale = "high" | "full";
 export type ViewerPreferences = {
   conservationScale?: ConservationScale;
   activeTracks: MsaTrackId[];
-  colorScheme: "nucleotide" | "purinePyrimidine" | "conservation";
+  colorScheme: "protein" | "nucleotide" | "purinePyrimidine" | "conservation";
   consensusMode: ConsensusMode;
   coordinateMode: "alignment" | "reference";
   density: "comfortable" | "compact";

@@ -81,7 +81,7 @@ function drawCell(
 ) {
   const color = base
     ? layout.differenceMode && layout.referenceSequence
-      ? differenceColorStyle(classifyDifference(base, referenceBase))
+      ? differenceColorStyle(classifyDifference(base, referenceBase, layout.alphabet))
       : msaCellColorStyle(base, layout.colorScheme, column.conservation)
     : {
         background: EMPTY_CELL_BACKGROUND,

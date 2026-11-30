@@ -559,7 +559,7 @@ const zh: DocsSection[] = [
         "blocks": [
           {
             "type": "paragraph",
-            "text": "等长核酸序列可进行统计分析。蛋白质按氨基酸类别着色，可定位残基、选择行列并导出。查看本地蛋白质时，.faa 文件会自动识别；若 FASTA 中的字母也可能是核酸，可在打开前手动选择“蛋白质”。同名序列作为独立记录保留。"
+            "text": "等长的核酸和蛋白质比对都能查看保守性、缺口比例和每列组成。蛋白质默认按氨基酸类别着色，可选择参考序列、搜索氨基酸片段，或导出所选区域的 FASTA 和图片。保守性是最常见氨基酸在可确定残基中的比例，缺口比例的分母则是所选范围的全部序列。U 和 O 分别计数；B、Z、J 代表简并残基，X 表示未知，终止符和缺口不计入保守性。查看本地蛋白质时，.faa 文件会自动识别；若 FASTA 中的字母也可能是核酸，可在打开前手动选择“蛋白质”。同名序列作为独立记录保留。"
           }
         ]
       }
@@ -1282,7 +1282,7 @@ const en: DocsSection[] = [
         "blocks": [
           {
             "type": "paragraph",
-            "text": "Equal-length nucleotide alignments support statistical analysis. Protein alignments are colored by amino acid class and support navigation, selection and export. Local .faa files identify proteins explicitly. If a FASTA could also be read as DNA, select Protein before opening it. Duplicate names remain separate records."
+            "text": "Equal-length nucleotide and protein alignments show conservation, gap fraction and column composition. Proteins are colored by amino acid class. Choose a reference, search a peptide motif, or export the selected region as FASTA or an image. Conservation is the most frequent identified residue divided by all identified residues in the column. Gap fraction uses all rows in scope. U and O count individually. B, Z and J are ambiguous, X is unknown, and stops and gaps are excluded from conservation. Local .faa files identify proteins explicitly. If a FASTA could also be read as DNA, select Protein before opening it. Duplicate names remain separate records."
           }
         ]
       }

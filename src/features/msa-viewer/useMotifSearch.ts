@@ -1,6 +1,6 @@
 import { useMsaDataSession } from "./sharedDataSession";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MSASequence } from "../../lib/types/msa";
+import type { MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import { validateIupacMotif } from "./analysis";
 import {
   canonicalAlignmentSourceKey,
@@ -25,6 +25,7 @@ const motifCache = new Map<string, MotifSearchPayloadV3>();
 let nextMotifRequestId = 1;
 
 export type UseMotifSearchOptions = {
+  alphabet?: SequenceAlphabet;
   dataSource?: MSASequence[];
   sourceFingerprint?: string;
   matchMode?: MotifMatchMode;
@@ -67,14 +68,15 @@ export function useMotifSearch(
 ) {
   const session = useMsaDataSession(options.dataSource);
   const matchMode = options.matchMode ?? "strict";
-  const strandMode = options.strandMode ?? "forward";
+  const alphabet = options.alphabet;
+  const strandMode = alphabet === "protein" ? "forward" : options.strandMode ?? "forward";
   const maxMatches = Math.max(
     0,
     Math.trunc(options.maxMatches ?? DEFAULT_MAX_STORED_MOTIF_MATCHES)
   );
   const debounceMs = Math.max(0, Math.trunc(options.debounceMs ?? 180));
   const enabled = options.enabled ?? true;
-  const validation = useMemo(() => validateIupacMotif(motifQuery), [motifQuery]);
+  const validation = useMemo(() => validateIupacMotif(motifQuery, alphabet), [motifQuery, alphabet]);
   const providedFingerprint = options.sourceFingerprint;
   const fallbackFingerprint = useMemo(
     () => providedFingerprint || !enabled || !validation.valid || !validation.query
@@ -93,11 +95,12 @@ export function useMotifSearch(
   const cacheKey = useMemo(() => JSON.stringify([
     sourceFingerprint,
     rowOrder,
+    alphabet,
     validation.query,
     matchMode,
     strandMode,
     maxMatches
-  ]), [sourceFingerprint, rowOrder, validation.query, matchMode, strandMode, maxMatches]);
+  ]), [sourceFingerprint, rowOrder, alphabet, validation.query, matchMode, strandMode, maxMatches]);
   const cached = validation.valid && validation.query
     ? motifCache.get(cacheKey) ?? null
     : null;
@@ -121,7 +124,7 @@ export function useMotifSearch(
 
   useEffect(() => {
     const requestId = nextMotifRequestId++;
-    const currentValidation = validateIupacMotif(motifQuery);
+    const currentValidation = validateIupacMotif(motifQuery, alphabet);
     const abort = new AbortController();
     const stopWorker = () => {
       abort.abort();
@@ -189,6 +192,7 @@ export function useMotifSearch(
       requestId,
       sourceFingerprint,
       sequences,
+      alphabet,
       query: currentValidation.query,
       matchMode,
       strandMode,
@@ -312,6 +316,7 @@ export function useMotifSearch(
     matchMode,
     maxMatches,
     motifQuery,
+    alphabet,
     rowOrderKey,
     sequences,
     sourceFingerprint,

@@ -1,5 +1,6 @@
 import type { MotifMatch, MsaTrackId, ViewerState } from "./types";
 export type MsaViewerToolbarProps = {
+  protein?: boolean;
   nameQuery?: string;
   nameFilterEnabled?: boolean;
   nameResults?: { key: string; label: string; visible: boolean }[];

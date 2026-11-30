@@ -1,8 +1,10 @@
+import { proteinText } from "../../lib/i18n/protein";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import {
   baseClass,
   msaCellColorClass,
   msaCellColorStyle,
+  proteinGroups,
   type ConservationColorContext,
   type MSAColorScheme
 } from "../../features/msa-export/exportColors";
@@ -24,8 +26,13 @@ export function legendItems(
     dominant: string;
     variant: string;
     gapEmpty: string;
-  }
+  },
+  locale: "en" | "zh" = "en"
 ) {
+  if (scheme === "protein") return [
+    ...proteinGroups.map(group => ({ label: proteinText[locale][group.key], title: group.residues, className: group.className })),
+    { label: "-", title: labels.gapEmpty, className: baseClass("-") }
+  ];
   if (scheme === "neutral") {
     return [
       { label: "Residue", title: "Residue", className: "bg-slate-100 text-slate-800 border-slate-200" },
@@ -60,8 +67,8 @@ export function legendItems(
 }
 
 export function MSAColorLegend({ scheme }: { scheme: MSAColorScheme }) {
-  const { dictionary: d } = useLanguage();
-  const items = legendItems(scheme, d.results.viewer.legendLabels);
+  const { dictionary: d, locale } = useLanguage();
+  const items = legendItems(scheme, d.results.viewer.legendLabels, locale);
 
   return (
     <div className="border-t border-slate-200 pt-4">

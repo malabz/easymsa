@@ -14,6 +14,7 @@ import {
 export type WorkspaceSourceIdentity = {
   fingerprint: string;
   storageKey?: string;
+  protein?: boolean;
   sequenceCount: number;
   alignmentLength: number;
 };
@@ -36,7 +37,7 @@ export function viewerStateToSnapshot(
 ): MsaWorkspaceSnapshotV2 {
   return {
     schema: WORKSPACE_SCHEMA,
-    analysisSemantics: ANALYSIS_SEMANTICS,
+    analysisSemantics: source.protein ? "protein-v1" : ANALYSIS_SEMANTICS,
     source: { fingerprint: source.fingerprint, sequenceCount: source.sequenceCount, alignmentLength: source.alignmentLength },
     view: {
       activeTracks: [...state.activeTracks],
@@ -96,8 +97,12 @@ function isRestorableSelectionKey(rowKey: string, validRowKeys: Set<string>) {
 export function viewerStateFromSnapshot(
   base: ViewerState,
   snapshot: MsaWorkspaceSnapshotV2,
-  validRowKeys: Iterable<string>
+  validRowKeys: Iterable<string>,
+  protein = false
 ): ViewerState {
+  // Older protein workspaces always saved empty tracks and a nucleotide palette.
+  const legacyProtein = protein && snapshot.analysisSemantics === "nucleotide-v2" && !snapshot.view.activeTracks.length;
+  const thresholds = snapshot.thresholds ?? DEFAULT_QC_THRESHOLDS;
   const valid = new Set(validRowKeys);
   const include = (rowKey: string) => valid.has(rowKey);
   const selection =
@@ -118,7 +123,7 @@ export function viewerStateFromSnapshot(
 
   return {
     ...base,
-    activeTracks: [...snapshot.view.activeTracks],
+    activeTracks: legacyProtein ? ["conservation", "gap"] : [...snapshot.view.activeTracks],
     analysisScope:
       snapshot.view.analysisScope === "selected" && selectedRowKeys.size === 0
         ? "all"
@@ -127,7 +132,8 @@ export function viewerStateFromSnapshot(
       (annotation) =>
         annotation.target.rowKey === null || include(annotation.target.rowKey)
     ),
-    colorScheme: snapshot.view.colorScheme,
+    colorScheme: protein && snapshot.view.colorScheme !== "conservation" ? "protein" :
+      !protein && snapshot.view.colorScheme === "protein" ? "nucleotide" : snapshot.view.colorScheme,
     columnFilter: snapshot.view.columnFilter,
     consensusMode: snapshot.view.consensusMode,
     coordinateMode: snapshot.view.coordinateMode,
@@ -146,14 +152,14 @@ export function viewerStateFromSnapshot(
     motifStrandMode: snapshot.view.motifStrandMode,
     pinnedRowKeys: new Set(snapshot.view.pinnedRowKeys.filter(include)),
     qcPanelOpen: false,
-    qcThresholds: snapshot.thresholds ?? DEFAULT_QC_THRESHOLDS,
+    qcThresholds: protein ? { ...thresholds, row: { ...thresholds.row, minGcFraction: null, maxGcFraction: null } } : thresholds,
     referenceRowKey,
     search: snapshot.view.search,
     selectedRange,
     selectedRowKeys,
     selection,
     settingsOpen: false,
-    sortMode: snapshot.view.sortMode,
+    sortMode: protein && snapshot.view.sortMode === "gc" ? "original" : snapshot.view.sortMode,
     viewport: snapshot.view.viewport,
     viewMode: snapshot.view.viewMode,
     zoomLevel: snapshot.view.zoomLevel,

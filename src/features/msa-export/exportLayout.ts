@@ -645,6 +645,7 @@ export function calculateExportLayout(
     limitReason: preflight.limitReason,
     activeTracks,
     coordinateMode,
+    alphabet: alignment.descriptor?.alphabet,
     differenceMode: Boolean(state.differenceMode && referenceSequence),
     referenceSequence,
     consensusSequence: state.consensusSequence ?? alignment.consensus ?? "",

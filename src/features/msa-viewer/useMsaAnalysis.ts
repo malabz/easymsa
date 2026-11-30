@@ -160,7 +160,6 @@ function disabledState(
   if (
     alignmentMode === "neutral" ||
     alignmentMode === "rawUnequal" ||
-    alphabet === "protein" ||
     alphabet === "unknown"
   ) {
     return {
@@ -168,8 +167,8 @@ function disabledState(
         ? "RAW_UNEQUAL_ALIGNMENT"
         : "ANALYSIS_DISABLED_NEUTRAL",
       message: alignmentMode === "rawUnequal"
-        ? "Nucleotide analysis requires equal-length aligned sequences."
-        : "Nucleotide analysis is unavailable for this neutral alignment."
+        ? "Analysis requires equal-length aligned sequences."
+        : "Statistics are unavailable for this alignment."
     };
   }
   if (!enabled) {
@@ -517,6 +516,7 @@ export function useMsaAnalysis(
   const motif = useMotifSearch(scopedSequences, motifQuery, {
     dataSource: options.dataSource,
     sourceFingerprint,
+    alphabet: options.alphabet,
     matchMode: options.motifMatchMode,
     strandMode: options.motifStrandMode,
     maxMatches: options.maxMotifMatches,
@@ -566,7 +566,7 @@ export function useMsaAnalysis(
     scope,
     scopeRowKeys,
     scopeRowCount: scopedSequences.length,
-    semanticsVersion: activeResult?.semanticsVersion ?? "nucleotide-v2",
+    semanticsVersion: activeResult?.semanticsVersion ?? (options.alphabet === "protein" ? "protein-v1" : "nucleotide-v2"),
     sourceFingerprint,
     status: disabled
       ? "disabled" as const

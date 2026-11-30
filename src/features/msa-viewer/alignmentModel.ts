@@ -6,8 +6,10 @@ import type {
 } from "../../lib/types/msa";
 import type { AnalysisScope } from "./types";
 
+import { PROTEIN_SYMBOLS as PROTEIN_LETTERS } from "./aminoAcids";
+
 const NUCLEOTIDE_SYMBOLS = new Set("ACGTURYSWKMBDHVN".split(""));
-const PROTEIN_SYMBOLS = new Set("ABCDEFGHIKLMNPQRSTVWXYZJUO*".split(""));
+const PROTEIN_SYMBOLS = new Set(PROTEIN_LETTERS);
 const PROTEIN_EXCLUSIVE_SYMBOLS = new Set("EFILPQZJOX*".split(""));
 const GAP_SYMBOLS = new Set(["-", "."]);
 
@@ -235,9 +237,10 @@ export function buildAlignmentDescriptor(
     /[^ACGTURYSWKMBDHVN.-]/.test(sequence.sequence)
   );
 
+  const invalidProtein = alphabet === "protein" && inference.unknownFraction > 0;
   const alignmentMode = !equalLength
     ? "rawUnequal"
-    : alphabet === "protein" || alphabet === "unknown" || invalidForDeclaredNucleotide
+    : invalidProtein || alphabet === "unknown" || invalidForDeclaredNucleotide
       ? "neutral"
       : "aligned";
 
@@ -250,7 +253,7 @@ export function buildAlignmentDescriptor(
   if (inference.alphabet === "unknown") {
     warnings.push("alphabet_unknown");
   }
-  if (invalidForDeclaredNucleotide) {
+  if (invalidForDeclaredNucleotide || invalidProtein) {
     warnings.push("invalid_alignment_symbol");
   }
   if (

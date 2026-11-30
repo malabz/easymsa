@@ -1,5 +1,5 @@
 import { refinementText } from "../../lib/i18n/refinements";
-import { proteinGroups, type MSAColorScheme } from "../msa-export/exportColors";
+import type { MSAColorScheme } from "../msa-export/exportColors";
 import { proteinText } from "../../lib/i18n/protein";
 import { viewerText } from "../../lib/i18n/viewerWorkflow";
 import { matchesSequenceName, parseViewerPosition, type SequenceExportSnapshot, type ExportRows, type ExportColumns } from "./viewerWorkflowModel";
@@ -21,6 +21,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { OverlayDialog } from "../../components/common/OverlayDialog";
 import { MSAColorLegend, legendItems } from "../../components/results/MSAColorLegend";
 import { useLanguage } from "../../lib/i18n/useLanguage";
+import { ProteinViewerLanguage } from "../../lib/i18n/ProteinViewerLanguage";
 import type {
   AlignmentDescriptor,
   MSAResult,
@@ -222,10 +223,7 @@ function rowMetric(row: ReturnType<typeof useMsaAnalysis>["rowQc"][number] | und
   return row.originalIndex;
 }
 
-export function MsaViewerRoot({
-  alignment: sourceAlignment,
-  context, sourceName, workspaceScope, presentation = "embedded", onReturn, onReplaceInput, headerActions, example = false
-}: {
+type MsaViewerRootProps = {
   alignment: MSAResult;
   context?: MsaViewerContext;
   sourceName?: string;
@@ -235,13 +233,23 @@ export function MsaViewerRoot({
   onReplaceInput?: () => void;
   headerActions?: ReactNode;
   example?: boolean;
-}) {
+};
+
+export function MsaViewerRoot({ alignment: source, ...props }: MsaViewerRootProps) {
+  const alignment = useMemo(() => prepareAlignment(source), [source]);
+  return <ProteinViewerLanguage enabled={alignment.descriptor.alphabet === "protein"}>
+    <ViewerWorkspace {...props} alignment={alignment} />
+  </ProteinViewerLanguage>;
+}
+
+function ViewerWorkspace({
+  alignment, context, sourceName, workspaceScope, presentation = "embedded", onReturn, onReplaceInput, headerActions, example = false
+}: Omit<MsaViewerRootProps, "alignment"> & { alignment: ReturnType<typeof prepareAlignment> }) {
   const { dictionary: d, locale } = useLanguage();
   const mobile = useMobileLayout();
   const narrowLabelCap = useNarrowLabelCap();
   const w = d.viewerWorkflow;
-  const alignment = useMemo(() => prepareAlignment(sourceAlignment), [sourceAlignment]);
-  const descriptor = alignment.descriptor!;
+  const descriptor = alignment.descriptor;
   const alignmentLength = alignment.alignmentLength ?? descriptor.alignmentLength;
   const {
     state,
@@ -282,10 +290,11 @@ export function MsaViewerRoot({
   const deferredSearch = useDeferredValue(state.search.trim().toLocaleLowerCase());
   const canAnalyze = !alignment.truncated &&
     descriptor.alignmentMode === "aligned" &&
-    descriptor.alphabet !== "protein" &&
     descriptor.alphabet !== "unknown";
   const isProtein = descriptor.alphabet === "protein";
-  const renderColorScheme: MSAColorScheme = isProtein ? "protein" : canAnalyze ? state.colorScheme : "neutral";
+  const renderColorScheme: MSAColorScheme = isProtein
+    ? (canAnalyze && state.colorScheme === "conservation" ? "conservation" : "protein")
+    : canAnalyze ? (state.colorScheme === "protein" ? "nucleotide" : state.colorScheme) : "neutral";
   const browsingLabel = isProtein ? proteinText[locale].protein : d.results.viewer.scienceV2.neutralTitle;
   const rowRecords = useMemo(
     () => alignment.sequences.map((sequence, index) => ({
@@ -328,7 +337,7 @@ export function MsaViewerRoot({
     setQcFilters(DEFAULT_ROW_QC_FILTERS);
     setQcSortDirection("asc");
     setWorkspaceMessage(null);
-  }, [sourceFingerprint]);
+  }, [sourceFingerprint, descriptor.alphabet]);
 
   useEffect(() => {
     if (state.referenceRowKey && !reference) {
@@ -918,7 +927,7 @@ export function MsaViewerRoot({
           : d.results.viewer.scienceV2.neutralDescription
     : null;
   const motifValidationError = analysis.motifErrorCode === "MOTIF_INVALID"
-    ? d.results.viewer.stageTwo.motifErrors.invalid.replace(
+    ? (isProtein ? proteinText[locale].motifError : d.results.viewer.stageTwo.motifErrors.invalid).replace(
         "{characters}",
         analysis.motifInvalidCharacters.join(", ") || "—"
       )
@@ -964,7 +973,7 @@ export function MsaViewerRoot({
     name: "名称",
     length: "去除缺口后的长度",
     gap: "缺口",
-    ambiguity: "模糊碱基",
+    ambiguity: isProtein ? proteinText[locale].ambiguityFraction : "模糊碱基",
     gc: "GC",
     identity: "参考一致性",
     differences: "差异",
@@ -1006,6 +1015,7 @@ export function MsaViewerRoot({
       /></details>;
   const inspector = (
     <MsaInspector
+      protein={isProtein}
       alignmentPosition={state.selection?.position ?? null}
       analysisScope={state.analysisScope}
       base={selectedBase}
@@ -1031,6 +1041,7 @@ export function MsaViewerRoot({
   const qcWorkspace = (
     <div className="msa-qc-host">
       <MsaQcPanel
+        protein={isProtein}
         analysisScope={state.analysisScope}
         filteredColumnCount={visiblePositions.length}
         filters={qcFilters}
@@ -1077,7 +1088,7 @@ export function MsaViewerRoot({
   const minimapStore=renderColorScheme==='conservation'?analysis.columnStore:null;
   const minimapReference=canAnalyze&&state.differenceMode?reference:null;
   const minimapScope=minimapReference?analysis.scopeRowKeys:undefined;
-  const overviewInput = useMemo(()=>({rows:displayedSequences,sourceRows:alignment.sequences,positions:visiblePositions,scheme:renderColorScheme,store:minimapStore,reference:minimapReference,differenceMode:Boolean(minimapReference),scopeRowKeys:minimapScope}),[alignment.sequences,displayedSequences,visiblePositions,renderColorScheme,minimapStore,minimapReference,minimapScope]);
+  const overviewInput = useMemo(()=>({rows:displayedSequences,sourceRows:alignment.sequences,positions:visiblePositions,alphabet:descriptor.alphabet,scheme:renderColorScheme,store:minimapStore,reference:minimapReference,differenceMode:Boolean(minimapReference),scopeRowKeys:minimapScope}),[alignment.sequences,descriptor.alphabet,displayedSequences,visiblePositions,renderColorScheme,minimapStore,minimapReference,minimapScope]);
   const sourceBar = <MsaWorkspaceHeader title={sourceName ?? descriptor.sourceName ?? alignment.jobId ?? "MSA"}
     sequences={alignment.sequenceCount ?? alignment.sequences.length} columns={alignmentLength}
     immersive={immersive} onReturn={onReturn} onToggle={() => patchState({ immersive: !state.immersive })}
@@ -1097,6 +1108,7 @@ export function MsaViewerRoot({
     onSaveView: exportWorkspaceFile,
     actualScopeRowCount: analysis.scopeRowCount,
     alignmentLength: alignmentLength,
+    protein: isProtein,
     analysisDisabled: !canAnalyze,
     canExport: alignment.sequences.length > 0,
     canExportImage: canExport,
@@ -1149,7 +1161,7 @@ export function MsaViewerRoot({
       <button type="button" onClick={()=>workspaceFileRef.current?.click()}>{w.restoreView}</button>
       <button type="button" onClick={()=>dispatch({type:"resetView"})}>{d.results.viewer.stageTwo.resetView}</button>
     </div></details>
-    {canAnalyze && <details className="msa-view-group"><summary>{d.results.viewer.legend}</summary>{state.differenceMode&&reference?<DifferenceLegend/>:<MSAColorLegend scheme={state.colorScheme}/>}</details>}
+    {canAnalyze && <details className="msa-view-group"><summary>{d.results.viewer.legend}</summary>{state.differenceMode&&reference?<DifferenceLegend/>:<MSAColorLegend scheme={renderColorScheme}/>}</details>}
   </div>;
   const dockContent = <div id="msa-shared-panel" data-checks={qcPanelOpen || undefined}>
     {comparisonOpen ? <MsaComparisonPanel rows={alignment.sequences} state={state} onChoose={setReference} onEnd={()=>setReference("")} onPatch={patchState}/>
@@ -1161,7 +1173,7 @@ export function MsaViewerRoot({
   </div>;
   const liveStatus = state.selection
     ? `${rowLabels.get(state.selection.rowKey) ?? state.selection.rowKey}; ${d.results.viewer.position} ${state.selection.position}; ${selectedReferencePosition ?? ""}; ${selectedBase || d.results.viewer.emptyCell}; ${canAnalyze ? d.results.viewer.stageTwo.analysisScopes[state.analysisScope] : browsingLabel}; ${rangeText}`
-    : `${mobile ? refinementText[locale].touchHint : d.results.viewer.noSelection}; ${canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]}; ${analysis.scopeRowCount}` : browsingLabel}`;
+    : `${mobile ? (isProtein ? proteinText[locale].touchHint : refinementText[locale].touchHint) : d.results.viewer.noSelection}; ${canAnalyze ? `${d.results.viewer.stageTwo.analysisScopes[state.analysisScope]}; ${analysis.scopeRowCount}` : browsingLabel}`;
   const matrix = displayedSequences.length === 0 ? (
     <EmptyState message={d.results.viewer.noMatches} />
   ) : visiblePositions.length === 0 ? (
@@ -1172,6 +1184,7 @@ export function MsaViewerRoot({
         activeTracks={activeTracks}
         alignmentLength={alignmentLength}
         analysisRowKeys={analysisRowKeySet}
+        alphabet={descriptor.alphabet}
         colorScheme={renderColorScheme}
         consensus={consensus}
         coordinateMode={canAnalyze ? state.coordinateMode : "alignment"}
@@ -1257,10 +1270,13 @@ export function MsaViewerRoot({
           {!state.selectedRange && state.selectedRowKeys.size>0 && <button type="button" onClick={exportSelectedRows}>{w.exportSelectedRows}</button>}
           <button type="button" disabled={!activeAnnotationTarget} title={!activeAnnotationTarget ? w.selectOneNote : undefined} onClick={addSelectionNote}>{w.addNote}</button></>}
         {displayUndo && <button type="button" onClick={undoDisplay}>{w.undoDisplay}</button>}
-        {canAnalyze && (state.differenceMode && reference ? <DifferenceLegend compact/> : <span className="msa-inline-legend" aria-label={d.results.viewer.legend}>{legendItems(renderColorScheme,d.results.viewer.legendLabels).map(item=><span key={item.label} title={item.title}><i className={item.className}/>{item.label==='T / U' ? (descriptor.alphabet==='rna'?'U':'T') : item.label}</span>)}</span>)}
-        {isProtein && <span className="msa-inline-legend" aria-label={proteinText[locale].colors}>
-          {proteinGroups.map(group => <span key={group.key} title={group.residues}><i className={group.className}/>{proteinText[locale][group.key]}</span>)}
-        </span>}
+        {(canAnalyze || isProtein) && (canAnalyze && state.differenceMode && reference ? <DifferenceLegend compact/> : (
+          <span className="msa-inline-legend" aria-label={renderColorScheme === "protein" ? proteinText[locale].colors : d.results.viewer.legend}>
+            {legendItems(renderColorScheme, d.results.viewer.legendLabels, locale).map(item =>
+              <span key={item.label} title={item.title}><i className={item.className}/>{item.label === "T / U" ? (descriptor.alphabet === "rna" ? "U" : "T") : item.label}</span>
+            )}
+          </span>
+        ))}
         {state.lastHiddenRowKeys.length > 0 && <button type="button" onClick={() => dispatch({ type:"undoLastHide" })}>{d.results.viewer.stageTwo.undoHide}</button>}
         {(state.selection || state.selectedRowKeys.size > 0) && <button type="button" onClick={() => { dispatch({ type:"clearSelection" }); patchState({selectedRowKeys:new Set()}); }}>{d.results.viewer.clearSelection}</button>}
       </div>
@@ -1318,9 +1334,8 @@ export function MsaViewerRoot({
         onDockClose={closePanel}
         onDockWidthChange={(inspectorWidth) => patchState({ inspectorWidth })}
         statusBar={statusBar}
-        workspaceLabel={canAnalyze
-          ? (locale === "zh" ? "MSA 查看器" : "MSA viewer")
-          : isProtein ? (locale === "zh" ? "蛋白质比对查看器" : "Protein alignment viewer")
+        workspaceLabel={isProtein ? (locale === "zh" ? "蛋白质比对查看器" : "Protein alignment viewer")
+          : canAnalyze ? (locale === "zh" ? "MSA 查看器" : "MSA viewer")
           : (locale === "zh" ? "MSA 中性矩阵浏览工作区" : "MSA neutral matrix browser")}
         {...(immersive
           ? {

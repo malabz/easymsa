@@ -5,6 +5,10 @@ import { useLanguage } from "../../lib/i18n/useLanguage";
 import type { MSAResult, MSASequence } from "../../lib/types/msa";
 import type { ResultSummary } from "../../lib/types/result";
 import { formatPercent } from "../../lib/utils/format";
+import { PROTEIN_SYMBOLS } from "../../features/msa-viewer/aminoAcids";
+import { msaCellColorStyle } from "../../features/msa-export/exportColors";
+import { proteinText } from "../../lib/i18n/protein";
+import { ProteinViewerLanguage } from "../../lib/i18n/ProteinViewerLanguage";
 import { AlignmentQualityOverview } from "./AlignmentQualityOverview";
 
 const EMPTY_SEQUENCES: MSASequence[] = [];
@@ -23,24 +27,30 @@ function percentFromFraction(value: number | null) { return value === null ? "�
 export function sequenceRetentionFraction(raw: number | null, clean: number | null) {
   return raw !== null && raw > 0 && clean !== null ? clean / raw : null;
 }
-function Composition({ overview }: { overview: AlignmentOverviewStats }) {
-  const { dictionary: d } = useLanguage();
+function Composition({ overview, protein }: { overview: AlignmentOverviewStats; protein: boolean }) {
+  const { dictionary: d, locale } = useLanguage();
   const t = d.results.overview.science;
+  const entries = protein
+    ? [...PROTEIN_SYMBOLS, "gap"].filter(key => overview.baseCounts[key] > 0).map(key => ({
+        key, label: key === "gap" ? t.bases.gap : key, className: key === "gap" ? BASE_COLORS.gap : undefined,
+        color: key === "gap" ? undefined : msaCellColorStyle(key, "protein").text
+      }))
+    : BASES.map(key => ({ key, label: t.bases[key], className: BASE_COLORS[key], color: undefined }));
   return <section className="overview-composition">
     <div className="overview-section-line">
-      <h3>{t.baseComposition}</h3>
+      <h3>{protein ? proteinText[locale].composition : t.baseComposition}</h3>
       <ul className="composition-legend">
-        {BASES.filter(base => overview.baseCounts[base] > 0).map(base => {
-          const value = overview.baseCounts[base];
+        {entries.filter(entry => overview.baseCounts[entry.key] > 0).map(({ key, label, className, color }) => {
+          const value = overview.baseCounts[key];
           const percentage = formatPercent(value / overview.totalCells * 100);
-          return <li key={base} title={`${value.toLocaleString()} · ${percentage}`}>
-            <span aria-hidden="true" className={BASE_COLORS[base]} />{t.bases[base]} <span className="composition-percent">{percentage}</span>
+          return <li key={key} title={`${value.toLocaleString()} · ${percentage}`}>
+            <span aria-hidden="true" className={className} style={{ backgroundColor: color }} />{label} <span className="composition-percent">{percentage}</span>
           </li>;
         })}
       </ul>
     </div>
     <div className="composition-bar" aria-hidden="true">
-      {BASES.map(base => <span key={base} className={BASE_COLORS[base]} style={{ width: `${overview.totalCells ? overview.baseCounts[base] / overview.totalCells * 100 : 0}%` }} />)}
+      {entries.map(({ key, className, color }) => <span key={key} className={className} style={{ backgroundColor: color, width: `${overview.totalCells ? overview.baseCounts[key] / overview.totalCells * 100 : 0}%` }} />)}
     </div>
   </section>;
 }
@@ -62,13 +72,20 @@ function OutputFiles({ files, onOpenDownloads }: { files: string[]; onOpenDownlo
     }) : <p className="work-hint">{t.empty}</p>}
   </section>;
 }
-export function ResultOverview({ summary, alignment, alignmentPending, alignmentError, onOpenDownloads, onLoadAlignment }: ResultOverviewProps) {
+export function ResultOverview(props: ResultOverviewProps) {
+  return <ProteinViewerLanguage enabled={props.alignment?.descriptor?.alphabet === "protein"}>
+    <OverviewContent {...props} />
+  </ProteinViewerLanguage>;
+}
+
+function OverviewContent({ summary, alignment, alignmentPending, alignmentError, onOpenDownloads, onLoadAlignment }: ResultOverviewProps) {
   const { dictionary: d, locale } = useLanguage();
   const t = d.results.overview;
   const descriptor = alignment?.descriptor;
+  const protein = descriptor?.alphabet === "protein";
   const canAnalyze = Boolean(alignment && !alignment.truncated && alignment.sequences.length > 0 &&
     descriptor?.alignmentMode !== "neutral" && descriptor?.alignmentMode !== "rawUnequal" &&
-    descriptor?.alphabet !== "protein" && descriptor?.alphabet !== "unknown");
+    descriptor?.alphabet !== "unknown");
   const sequences = canAnalyze ? alignment!.sequences : EMPTY_SEQUENCES;
   const length = canAnalyze ? alignment!.alignmentLength ?? alignment!.sequences.reduce((n, s) => Math.max(n, s.sequence.length), 0) : 0;
   const analysis = useMsaAnalysis(sequences, length, {
@@ -85,7 +102,7 @@ export function ResultOverview({ summary, alignment, alignmentPending, alignment
       { key: "averageConservation", icon: ShieldCheck, label: d.results.metrics.averageConservation, value: pending ? "…" : percentFromFraction(derived?.averageConservation ?? null) },
       { key: "averageEntropy", icon: Activity, label: d.results.metrics.averageEntropy, value: pending ? "…" : derived ? derived.averageEntropy.toFixed(3) : "—" },
       { key: "variableColumns", icon: Layers3, label: d.results.metrics.variableColumns, value: pending ? "…" : count(derived?.variableColumns ?? null) },
-      { key: "gc", icon: Sparkles, label: d.results.metrics.gcContent, value: pending ? "…" : percentFromFraction(derived?.gcFraction ?? null) },
+      ...(protein ? [] : [{ key: "gc", icon: Sparkles, label: d.results.metrics.gcContent, value: pending ? "…" : percentFromFraction(derived?.gcFraction ?? null) }]),
       { key: "coverage", icon: Gauge, label: d.results.metrics.averageCoverage, value: pending ? "…" : percentFromFraction(derived?.averageCoverage ?? null) },
       { key: "highGap", icon: Layers3, label: d.results.metrics.highGapColumns, value: pending ? "…" : count(derived?.highGapColumns ?? null) },
     ] : []),
@@ -110,7 +127,7 @@ export function ResultOverview({ summary, alignment, alignmentPending, alignment
     {state === "loading" && <p className="overview-analysis-message" role="status">{t.science.calculating}</p>}
     {state === "error" && <p className="overview-analysis-message text-amber-800" role="status">{t.science.failed}</p>}
     {state === "truncated" && <p className="overview-analysis-message text-amber-800" role="status">{t.science.truncated}</p>}
-    {state === "neutral" && <p className="overview-analysis-message" role="status">{descriptor?.alphabet === "protein" ? d.results.viewer.scienceV2.neutralReasons.protein : `${d.results.viewer.neutralTitle} · ${d.results.viewer.neutralDescription}`}</p>}
+    {state === "neutral" && <p className="overview-analysis-message" role="status">{descriptor?.alignmentMode === "rawUnequal" ? d.results.viewer.scienceV2.neutralReasons.rawUnequal : descriptor?.warnings.includes("invalid_alignment_symbol") ? d.results.viewer.scienceV2.neutralReasons.invalidSymbols : d.results.viewer.scienceV2.neutralReasons.unknown}</p>}
     {state === "empty" && (onLoadAlignment ? <div className="overview-analysis-message">
       <button type="button" className="work-link" onClick={onLoadAlignment}>
         {locale === "zh" ? "加载详细统计与质量图" : "Load detailed statistics and quality plots"}
@@ -118,7 +135,7 @@ export function ResultOverview({ summary, alignment, alignmentPending, alignment
     </div> : <p className="overview-analysis-message">{t.science.empty}</p>)}
     {state === "ready" && derived && <>
       {analysis.columnStore && <AlignmentQualityOverview columnStore={analysis.columnStore} />}
-      <Composition overview={derived} />
+      <Composition overview={derived} protein={protein} />
     </>}
     <OutputFiles files={summary.outputFiles} onOpenDownloads={onOpenDownloads} />
   </div>;

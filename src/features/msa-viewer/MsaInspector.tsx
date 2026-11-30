@@ -1,3 +1,4 @@
+import { proteinText } from "../../lib/i18n/protein";
 import { refinementText } from "../../lib/i18n/refinements";
 import { BarChart3, Dna, MousePointer2 } from "lucide-react";
 import { useLanguage } from "../../lib/i18n/useLanguage";
@@ -41,6 +42,7 @@ export function MsaInspectorContent({
   selection,
   selectionLabel,
   showReferenceContext = true,
+  protein = false,
   analysisScope = "all",
   scopeRowCount, touchLayout = false, rangeSelectionMode = false, onToggleRangeSelection
 }: {
@@ -56,6 +58,7 @@ export function MsaInspectorContent({
   selection: CellSelection | null;
   selectionLabel?: string;
   showReferenceContext?: boolean;
+  protein?: boolean;
   analysisScope?: AnalysisScope;
   scopeRowCount?: number;
   touchLayout?: boolean; rangeSelectionMode?: boolean; onToggleRangeSelection?: () => void;
@@ -107,7 +110,7 @@ export function MsaInspectorContent({
                 <Stat label={t.referencePosition} value={referencePosition ?? "—"} />
               ) : null}
               <Stat
-                label={selection.rowKey.startsWith("track:") ? (locale === "zh" ? "主碱基" : "Dominant base") : d.results.viewer.selectedBase}
+                label={selection.rowKey.startsWith("track:") ? (protein ? proteinText[locale].dominantResidue : locale === "zh" ? "主碱基" : "Dominant base") : protein ? proteinText[locale].residue : d.results.viewer.selectedBase}
                 value={base || d.results.viewer.emptyCell}
               />
             </div>
@@ -132,10 +135,10 @@ export function MsaInspectorContent({
                   value={columnStats.hasInformativeBases === false ? "—" : `${(columnStats.entropyBits ?? columnStats.normalizedEntropy ?? columnStats.entropy ?? 0).toFixed(3)} bits`}
                 />
                 <Stat label={science.metrics.informativeCoverage} value={percent(columnStats.informativeCoverage)} />
-                <Stat label={science.metrics.ambiguityFraction} value={percent(columnStats.ambiguityFraction)} />
-                <Stat label={t.stats.gcContent} value={percent(columnStats.gcFraction)} />
+                <Stat label={protein ? proteinText[locale].ambiguityFraction : science.metrics.ambiguityFraction} value={percent(columnStats.ambiguityFraction)} />
+                {!protein && <Stat label={t.stats.gcContent} value={percent(columnStats.gcFraction)} />}
                 <div className="col-span-2">
-                  <Stat label={t.stats.baseComposition} value={columnSummary || "—"} />
+                  <Stat label={protein ? proteinText[locale].composition : t.stats.baseComposition} value={columnSummary || "—"} />
                 </div>
               </div></details>
             </section>
@@ -143,7 +146,7 @@ export function MsaInspectorContent({
         </>
       ) : (
         <p className="py-3 text-sm leading-6 text-slate-600">
-          {touchLayout ? refinementText[locale].touchHint : d.results.viewer.noSelection}
+          {touchLayout ? (protein ? proteinText[locale].touchHint : refinementText[locale].touchHint) : d.results.viewer.noSelection}
           {touchLayout && onToggleRangeSelection && <button type="button" className="work-link block mt-2" onClick={onToggleRangeSelection}>{rangeSelectionMode ? refinementText[locale].browseMatrix : refinementText[locale].selectRegion}</button>}
         </p>
       )}
@@ -162,7 +165,7 @@ export function MsaInspectorContent({
             <Stat label={d.results.viewer.rangeConservation} value={percent(rangeStats.averageConservation)} />
             <Stat label={d.results.viewer.rangeGap} value={percent(rangeStats.averageGapFraction)} />
           </div><details><summary>{w.moreMetrics}</summary><div className="grid grid-cols-2 gap-2">
-            <Stat label={t.stats.gcContent} value={percent(rangeStats.gcFraction)} />
+            {protein ? <Stat label={proteinText[locale].composition} value={Object.entries(rangeStats.baseCounts).sort((a,b) => b[1] - a[1]).map(([aa,n]) => `${aa}:${n}`).join("  ") || "—"} /> : <Stat label={t.stats.gcContent} value={percent(rangeStats.gcFraction)} />}
             <Stat label={t.stats.averageCoverage} value={percent(rangeStats.averageCoverage)} />
             <Stat label={t.stats.averageEntropy} value={rangeStats.averageEntropy.toFixed(3)} />
             {showReferenceContext && reference ? (
@@ -199,8 +202,8 @@ export function MsaInspectorContent({
                     return denominator ? percent(differences / denominator) : "—";
                   })()}
                 />
-                <Stat label={t.stats.transitions} value={rangeStats.transitionCount} />
-                <Stat label={t.stats.transversions} value={rangeStats.transversionCount} />
+                {!protein && <Stat label={t.stats.transitions} value={rangeStats.transitionCount} />}
+                {!protein && <Stat label={t.stats.transversions} value={rangeStats.transversionCount} />}
               </>
             ) : null}
           </div></details>

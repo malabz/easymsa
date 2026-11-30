@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 import { Button } from "../../components/common/Button";
 import { OverlayDialog } from "../../components/common/OverlayDialog";
+import { proteinText } from "../../lib/i18n/protein";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import type { MsaTrackId, ViewerState } from "./types";
 
@@ -18,6 +19,7 @@ const selectClass =
   "h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
 
 export type MsaSettingsDockProps = {
+  protein?: boolean;
   alignmentLength: number;
   commandTools?: ReactNode;
   analysisDisabled?: boolean;
@@ -52,6 +54,7 @@ export type MsaSettingsDockProps = {
 function SettingsContent({
   alignmentLength,
   analysisDisabled = false,
+  protein = false,
   canExport,
   canExportSelectedRows,
   canUndoHide,
@@ -141,10 +144,12 @@ function SettingsContent({
             onChange={(event) =>
               onPatch({ colorScheme: event.target.value as ViewerState["colorScheme"] })
             }
-            value={state.colorScheme}
+            value={protein && state.colorScheme !== "conservation" ? "protein" : state.colorScheme}
           >
-            <option value="nucleotide">{d.results.viewer.colorSchemes.nucleotide}</option>
-            <option value="purinePyrimidine">{d.results.viewer.colorSchemes.purinePyrimidine}</option>
+            {protein ? <option value="protein">{proteinText[locale].colors}</option> : <>
+              <option value="nucleotide">{d.results.viewer.colorSchemes.nucleotide}</option>
+              <option value="purinePyrimidine">{d.results.viewer.colorSchemes.purinePyrimidine}</option>
+            </>}
             <option value="conservation">{d.results.viewer.colorSchemes.conservation}</option>
           </select>
           </label>
@@ -159,7 +164,7 @@ function SettingsContent({
             value={state.consensusMode}
           >
             <option value="majority">{t.majorityConsensus}</option>
-            <option value="iupac">{t.iupacConsensus}</option>
+            <option value="iupac">{protein ? proteinText[locale].ambiguousConsensus : t.iupacConsensus}</option>
           </select>
           </label>
        </> : (
@@ -202,7 +207,7 @@ function SettingsContent({
             </label>
           )
         )}
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={state.showLogo} onChange={e=>onPatch({showLogo:e.target.checked})}/>{w.logo}</label>
+          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={state.showLogo} onChange={e=>onPatch({showLogo:e.target.checked})}/>{protein ? proteinText[locale].composition : w.logo}</label>
           <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={state.showConsensus} onChange={e=>onPatch({showConsensus:e.target.checked})}/>{w.consensus}</label>
 
         </>}
@@ -226,7 +231,7 @@ function SettingsContent({
             {!analysisDisabled ? <>
               <option value="gap">{d.results.viewer.sort.gap}</option>
               <option value="ambiguity">{d.results.viewer.sort.ambiguity}</option>
-              <option value="gc">{d.results.viewer.sort.gc}</option>
+              {!protein && <option value="gc">{d.results.viewer.sort.gc}</option>}
               <option value="identity">{d.results.viewer.sort.identity}</option>
             </> : null}
           </select>

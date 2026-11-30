@@ -6,7 +6,7 @@ import {
   type RefObject
 } from "react";
 import { msaCellColorStyle, type MSAColorScheme } from "../msa-export/exportColors";
-import type { MSASequence } from "../../lib/types/msa";
+import type { MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import { classifyDifference } from "./analysis";
 import { rowKeyForSequence } from "./alignmentModel";
 import { differenceColorStyle } from "./differenceColors";
@@ -97,6 +97,7 @@ export function canvasCellLocation({
 
 export function MsaCanvasMatrix({
   colorScheme,
+  alphabet,
   columns,
   differenceMode,
   differenceRowKeys,
@@ -115,6 +116,7 @@ export function MsaCanvasMatrix({
   visiblePositions
 }: {
   colorScheme: MSAColorScheme;
+  alphabet?: SequenceAlphabet;
   columns: ColumnStatsStoreV2 | ColumnStats[] | null;
   differenceMode: boolean;
   differenceRowKeys?: ReadonlySet<string>;
@@ -157,7 +159,7 @@ export function MsaCanvasMatrix({
     return sequences.some(row => row.sequence.length < lastPosition);
   }, [positionView, sequences]);
   const baseLayer = useMemo(() => ({ canvas: document.createElement("canvas"), key: "", tiles: new Map<string, HTMLCanvasElement>(), bytes: 0 }),
-    [sequences, colorScheme, coloringColumns, reference, differenceMode, differenceRowKeys, positionView, settings, headerHeight]);
+    [sequences, alphabet, colorScheme, coloringColumns, reference, differenceMode, differenceRowKeys, positionView, settings, headerHeight]);
   const clearTiles = useCallback(() => {
     for (const tile of baseLayer.tiles.values()) { tile.width = 0; tile.height = 0; }
     baseLayer.tiles.clear(); baseLayer.bytes = 0; baseLayer.key = "";
@@ -245,7 +247,7 @@ export function MsaCanvasMatrix({
               const base = sequence.sequence[position - 1] ?? "", missing = position > sequence.sequence.length;
               const stats = Array.isArray(columns) ? columns[position - 1] : columns ? columnColorContextAtPosition(columns, position) : null;
               const style = differenceMode && reference && (!differenceRowKeys || differenceRowKeys.has(rowKey))
-                ? differenceColorStyle(classifyDifference(base, reference.sequence[position - 1] ?? ""))
+                ? differenceColorStyle(classifyDifference(base, reference.sequence[position - 1] ?? "", alphabet))
                 : msaCellColorStyle(base, colorScheme, stats ?? undefined);
               const x = 12 + ci * pitch - scrollElement.scrollLeft;
               painter.fillStyle = missing ? "#f8fafc" : style.background;
@@ -283,7 +285,7 @@ export function MsaCanvasMatrix({
                 for (const {ci, position, stats} of tileColumns) {
                   const base = sequence.sequence[position - 1] ?? "", missing = position > sequence.sequence.length;
                   const style = differenceMode && reference && (!differenceRowKeys || differenceRowKeys.has(rowKey))
-                    ? differenceColorStyle(classifyDifference(base, reference.sequence[position - 1] ?? ""))
+                    ? differenceColorStyle(classifyDifference(base, reference.sequence[position - 1] ?? "", alphabet))
                     : msaCellColorStyle(base, colorScheme, stats ?? undefined);
                   const x = (ci - columnStart) * pitch;
                   brush.fillStyle = missing ? "#f8fafc" : style.background; brush.fillRect(x, y, settings.cellWidth, settings.cellHeight);
@@ -400,6 +402,7 @@ export function MsaCanvasMatrix({
   }, [
     baseLayer,
     clearTiles,
+    alphabet,
     colorScheme,
     columns,
     differenceMode,

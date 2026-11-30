@@ -23,7 +23,8 @@ import {
 } from "react";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { refinementText } from "../../lib/i18n/refinements";
-import type { MSASequence } from "../../lib/types/msa";
+import { proteinText } from "../../lib/i18n/protein";
+import type { MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import { cn } from "../../lib/utils/cn";
 import {
   msaCellColorClass,
@@ -204,6 +205,7 @@ export function sortedPositionIndex(values: number[], target: number) {
 
 const SequenceCellBlock = memo(function SequenceCellBlock({
   colorScheme,
+  alphabet,
   differenceMode,
   dragAnchorRef,
   dragMovedRef,
@@ -224,6 +226,7 @@ const SequenceCellBlock = memo(function SequenceCellBlock({
   settings
 }: {
   colorScheme: MSAColorScheme;
+  alphabet?: SequenceAlphabet;
   differenceMode: boolean;
   dragAnchorRef: { current: { rowKey: string; position: number } | null };
   dragMovedRef: { current: boolean };
@@ -243,7 +246,7 @@ const SequenceCellBlock = memo(function SequenceCellBlock({
   sequenceRowKey: string;
   settings: MsaViewSettings;
 }) {
-  const { dictionary: d } = useLanguage();
+  const { dictionary: d, locale } = useLanguage();
   return (
     <>
       {columns.map(({ virtualColumn, position, stats }) => {
@@ -257,13 +260,13 @@ const SequenceCellBlock = memo(function SequenceCellBlock({
         const consensusTie = sequenceRowKey === CONSENSUS_ROW_KEY &&
           stats?.majorityTie === true;
         const colorClass = differenceMode && reference
-          ? differenceColorClass(classifyDifference(base, referenceBase))
+          ? differenceColorClass(classifyDifference(base, referenceBase, alphabet))
           : msaCellColorClass(base, colorScheme, stats ?? undefined);
 
         return (
           <button
             aria-colindex={virtualColumn.index + 2}
-            aria-label={`${sequence.id}; ${d.results.viewer.position} ${position}; ${missingTail ? d.results.viewer.scienceV2.neutralReasons.rawUnequal : base || d.results.viewer.emptyCell}${consensusTie ? `; ${d.results.viewer.stageTwo.consensusTie}` : ""}`}
+            aria-label={`${sequence.id}; ${d.results.viewer.position} ${position}; ${missingTail ? d.results.viewer.scienceV2.neutralReasons.rawUnequal : base || d.results.viewer.emptyCell}${consensusTie ? `; ${alphabet === "protein" ? proteinText[locale].consensusTie : d.results.viewer.stageTwo.consensusTie}` : ""}`}
             aria-selected={selectedCell || inSelectedRange}
             className={cn(
               "absolute left-0 top-0 inline-flex items-center justify-center font-mono font-semibold outline-none",
@@ -584,6 +587,7 @@ export function MsaDomMatrix({
   alignmentLength,
   analysisRowKeys,
   colorScheme,
+  alphabet,
   consensus,
   coordinateMode,
   differenceMode,
@@ -619,6 +623,7 @@ export function MsaDomMatrix({
   alignmentLength: number;
   analysisRowKeys?: ReadonlySet<string>;
   colorScheme: MSAColorScheme;
+  alphabet?: SequenceAlphabet;
   consensus: string;
   coordinateMode: "alignment" | "reference";
   differenceMode: boolean;
@@ -973,7 +978,7 @@ export function MsaDomMatrix({
         onPointerUpCapture={(event) => releaseTouch(event.pointerId)}
     >
       <p className="sr-only" id={`${gridId}-shortcut-help`}>
-        {coarsePointer ? refinementText[locale].touchHint : d.results.viewer.stageTwo.shortcutHint}
+        {coarsePointer ? (alphabet === "protein" ? proteinText[locale].touchHint : refinementText[locale].touchHint) : d.results.viewer.stageTwo.shortcutHint}
       </p>
       <div
         aria-activedescendant={activeDescendantId}
@@ -1085,7 +1090,7 @@ export function MsaDomMatrix({
           ))}
 
           {showLogo && <div role="row" aria-rowindex={activeTracks.length+1} className="grid border-b border-slate-200 bg-white" style={{gridTemplateColumns:`${settings.labelWidth}px 1fr`,height:LOGO_HEIGHT}}>
-            <div role="rowheader" className="sticky left-0 z-20 flex items-center justify-between border-r border-slate-200 bg-white px-3 text-xs text-slate-500"><span>{d.viewerWorkflow.logo}</span><span className="text-[9px]">100%<br/>0%</span></div>
+            <div role="rowheader" className="sticky left-0 z-20 flex items-center justify-between border-r border-slate-200 bg-white px-3 text-xs text-slate-500"><span>{alphabet === "protein" ? proteinText[locale].composition : d.viewerWorkflow.logo}</span><span className="text-[9px]">100%<br/>0%</span></div>
             <div role="gridcell" aria-colindex={2} className="px-3"><MemoFrequencyLogo columns={renderColumns} store={stats && !Array.isArray(stats) ? stats : null} width={columnContentWidth} cellWidth={settings.cellWidth} rna={rna}/></div>
           </div>}
           {motifColumnHitCounts && <div role="row" aria-rowindex={activeTracks.length+(showLogo?1:0)+1} className="grid border-b border-slate-200 bg-white" style={{gridTemplateColumns:`${settings.labelWidth}px 1fr`,height:20}}>
@@ -1113,7 +1118,7 @@ export function MsaDomMatrix({
             <div className="flex items-center px-3" style={{ height: CONSENSUS_HEIGHT }}>
               {settings.showCharacters ? (
                 <SequenceCells
-                  colorScheme={colorScheme}
+                  alphabet={alphabet} colorScheme={colorScheme}
                   differenceMode={false}
                   dragAnchorRef={dragAnchorRef}
                   dragMovedRef={dragMovedRef}
@@ -1141,7 +1146,7 @@ export function MsaDomMatrix({
           <div className="relative" style={{ height: rowVirtualizer.getTotalSize(), width: matrixWidth }}>
             {canvasMatrix ? (
               <MsaCanvasMatrix
-                colorScheme={colorScheme}
+                alphabet={alphabet} colorScheme={colorScheme}
                 columns={stats}
                 differenceMode={differenceMode}
                 differenceRowKeys={analysisRowKeys}
@@ -1226,7 +1231,7 @@ export function MsaDomMatrix({
                   <div className="flex items-center px-3" style={{ height: settings.rowHeight }}>
                     {!canvasMatrix ? (
                       <SequenceCells
-                        colorScheme={colorScheme}
+                        alphabet={alphabet} colorScheme={colorScheme}
                         differenceMode={differenceMode && (!analysisRowKeys || analysisRowKeys.has(rowKey))}
                         dragAnchorRef={dragAnchorRef}
                         dragMovedRef={dragMovedRef}

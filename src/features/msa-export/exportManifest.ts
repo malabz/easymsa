@@ -16,16 +16,16 @@ export type MsaAnalysisPoliciesV1 = {
   coverage: "non-gap-over-total";
   informativeCoverage: "canonical-over-total";
   ambiguity: "excluded-from-canonical-metrics";
-  unknown: "neutral-mode-boundary";
-  consensusTie: "deterministic-majority-or-iupac";
-  difference: "iupac-compatible";
-  tiTv: "canonical-substitutions-only";
+  unknown: "neutral-mode-boundary" | "X-and-stop-excluded";
+  consensusTie: "deterministic-majority-or-iupac" | "deterministic-majority-or-BZJX";
+  difference: "iupac-compatible" | "amino-acid-compatible";
+  tiTv: "canonical-substitutions-only" | "not-applicable";
 };
 
 export type MsaExportAnalysisV1 =
   | {
       enabled: true;
-      semantics: typeof ANALYSIS_SEMANTICS;
+      semantics: typeof ANALYSIS_SEMANTICS | "protein-v1";
       scope: "all" | "visible" | "selected";
       rowKeys: string[];
       reference: { rowKey: string; label: string } | null;
@@ -298,9 +298,10 @@ function rowFilterApplied(alignment: MSAResult, layout: MsaExportLayout) {
   });
 }
 
-function nucleotideAnalysisEnabled(alignment: MSAResult) {
+function alignmentAnalysisEnabled(alignment: MSAResult) {
   const descriptor = alignment.descriptor;
-  return descriptor?.alignmentMode === "aligned" && (
+  return !alignment.truncated && descriptor?.alignmentMode === "aligned" && (
+    descriptor.alphabet === "protein" ||
     descriptor.alphabet === "dna" ||
     descriptor.alphabet === "rna" ||
     descriptor.alphabet === "nucleotide"
@@ -404,7 +405,8 @@ export function buildMsaExportManifestV1({
       note: sanitizeSensitiveText(annotation.note ?? "").slice(0, 4_000)
     }));
   const viewerContext = state.viewerContext;
-  const analysisEnabled = nucleotideAnalysisEnabled(alignment);
+  const analysisEnabled = alignmentAnalysisEnabled(alignment);
+  const protein = alignment.descriptor?.alphabet === "protein";
   const observedDimensions = alignment.descriptor?.observedDimensions ?? {
     sequenceCount: alignment.sequences.length,
     alignmentLength: state.alignmentLength
@@ -412,7 +414,7 @@ export function buildMsaExportManifestV1({
   const analysis: MsaExportAnalysisV1 = analysisEnabled
     ? {
         enabled: true,
-        semantics: ANALYSIS_SEMANTICS,
+        semantics: protein ? "protein-v1" : ANALYSIS_SEMANTICS,
         scope: state.analysisScope ?? "all",
         rowKeys: analysisRowKeys,
         reference: referenceRowKey && referenceLabel
@@ -426,10 +428,10 @@ export function buildMsaExportManifestV1({
           coverage: "non-gap-over-total",
           informativeCoverage: "canonical-over-total",
           ambiguity: "excluded-from-canonical-metrics",
-          unknown: "neutral-mode-boundary",
-          consensusTie: "deterministic-majority-or-iupac",
-          difference: "iupac-compatible",
-          tiTv: "canonical-substitutions-only"
+          unknown: protein ? "X-and-stop-excluded" : "neutral-mode-boundary",
+          consensusTie: protein ? "deterministic-majority-or-BZJX" : "deterministic-majority-or-iupac",
+          difference: protein ? "amino-acid-compatible" : "iupac-compatible",
+          tiTv: protein ? "not-applicable" : "canonical-substitutions-only"
         }
       }
     : {
@@ -538,7 +540,7 @@ export function buildMsaExportManifestV1({
       includeCoordinates: layout.options.includeCoordinates,
       includeConsensus: layout.options.includeConsensus,
       includeLogo: Boolean(layout.options.includeLogo),
-      logoDefinition: "Base count / total rows in analysis scope (0–100%); gaps and ambiguous symbols retain denominator weight.",
+      logoDefinition: protein ? "Identified amino acid count / total rows in analysis scope (0–100%)." : "Base count / total rows in analysis scope (0–100%); gaps and ambiguous symbols retain denominator weight.",
       includeConservation: layout.options.includeConservation,
       includeLegend: layout.options.includeLegend,
       includeAnnotations: layout.options.includeAnnotations,
@@ -654,8 +656,8 @@ export function buildColumnsTsv(layout: MsaExportLayout) {
     "export_column",
     "alignment_position",
     "reference_position",
-    "consensus_base",
-    "dominant_base",
+    layout.alphabet === "protein" ? "consensus_residue" : "consensus_base",
+    layout.alphabet === "protein" ? "dominant_residue" : "dominant_base",
     "ambiguity_consensus",
     "conservation",
     "gap_fraction",

@@ -1,3 +1,4 @@
+import { AMINO_ACIDS, PROTEIN_AMBIGUITY, PROTEIN_ENTROPY_MAX, PROTEIN_SYMBOLS, proteinDifference, proteinPossibilities, proteinTieConsensus } from "./aminoAcids";
 import { drainTask, type CooperativeTask } from "./cooperativeTask";
 import type { MSASequence, SequenceAlphabet } from "../../lib/types/msa";
 import { normalizeAlignmentSequence, rowKeyForSequence } from "./alignmentModel";
@@ -9,7 +10,7 @@ import type {
   ConsensusMode,
   DifferenceKind,
   MotifMatch,
-  MotifSearchOptions,
+  MotifSearchOptions as SharedMotifOptions,
   MotifSearchResult,
   MsaAnalysisResult,
   MsaAnalysisStoreResult,
@@ -22,6 +23,8 @@ import {
   COLUMN_STATS_FLAGS,
   COLUMN_STATS_STORE_VERSION
 } from "./types";
+
+type MotifSearchOptions = SharedMotifOptions & { alphabet?: SequenceAlphabet };
 
 const CANONICAL_DNA_BASES = new Set(["A", "C", "G", "T"]);
 const IUPAC_BASES: Record<string, string> = {
@@ -85,6 +88,12 @@ for (let code = 0; code < 128; code++) {
   OVERVIEW_KIND[code] = base === "-" || base === "." ? 7 : overview >= 0 ? overview : 6;
 }
 
+const GAP_CODE = "-".charCodeAt(0);
+const PROTEIN_KIND = new Uint8Array(128).fill(AMINO_ACIDS.length + 1);
+for (const [index, symbol] of [...AMINO_ACIDS].entries()) PROTEIN_KIND[symbol.charCodeAt(0)] = index;
+for (const symbol of Object.keys(PROTEIN_AMBIGUITY)) PROTEIN_KIND[symbol.charCodeAt(0)] = AMINO_ACIDS.length;
+for (const gap of "-.") PROTEIN_KIND[gap.charCodeAt(0)] = AMINO_ACIDS.length + 2;
+
 type ColumnSymbol =
   | { kind: "gap" }
   | { kind: "canonical"; base: string }
@@ -105,6 +114,7 @@ function normalizedNucleotide(base: string) {
 
 function canonicalMetricBase(base: string, alphabet?: SequenceAlphabet) {
   const normalized = base.toUpperCase();
+  if (alphabet === "protein") return normalized && AMINO_ACIDS.includes(normalized) ? normalized : null;
   if (normalized === "A" || normalized === "C" || normalized === "G") {
     return normalized;
   }
@@ -123,7 +133,7 @@ function classifyColumnSymbol(base: string, alphabet?: SequenceAlphabet): Column
   if (canonical) {
     return { kind: "canonical", base: canonical };
   }
-  if (IUPAC_BASES[normalized]) {
+  if ((alphabet === "protein" ? PROTEIN_AMBIGUITY : IUPAC_BASES)[normalized]) {
     return { kind: "ambiguity", code: normalized };
   }
   return { kind: "unknown", code: normalized };
@@ -173,9 +183,12 @@ export function* calculateMsaAnalysisStoreCooperative(
     normalizedSequences.push({ ...sequence, sequence: normalizeAlignmentSequence(sequence.sequence) });
     if ((normalizedSequences.length & 127) === 0) yield;
   }
-  const baseCounts = Object.fromEntries(
-    OVERVIEW_BASES.map((base) => [base, 0])
-  ) as Record<AlignmentOverviewBase, number>;
+  const protein = options.alphabet === "protein";
+  const symbols = protein ? AMINO_ACIDS : isRnaAlphabet(options.alphabet) ? "ACGU" : "ACGT";
+  const stride = symbols.length;
+  const kinds = protein ? PROTEIN_KIND : COLUMN_KIND;
+  const entropyMax = protein ? PROTEIN_ENTROPY_MAX : 2;
+  const baseCounts: Record<string, number> = {};
   let conservationTotal = 0;
   let coverageTotal = 0;
   let entropyTotal = 0;
@@ -186,7 +199,7 @@ export function* calculateMsaAnalysisStoreCooperative(
   let ambiguityResidues = 0;
   let unknownResidues = 0;
   const canonicalCounts = new Uint32Array(alignmentLength);
-  const nucleotideCounts = new Uint32Array(alignmentLength * 4);
+  const residueCounts = new Uint32Array(alignmentLength * stride);
   const ambiguityCounts = new Uint32Array(alignmentLength);
   const unknownCounts = new Uint32Array(alignmentLength);
   const gapCounts = new Uint32Array(alignmentLength);
@@ -199,9 +212,8 @@ export function* calculateMsaAnalysisStoreCooperative(
   const iupacConsensus = new Array<string>(alignmentLength);
   let checkpoint = 0;
   const totalRows = normalizedSequences.length;
-  const fourthBase = isRnaAlphabet(options.alphabet) ? "U" : "T";
 
-  const overviewCounts = new Float64Array(8);
+  const overviewCounts = new Float64Array(protein ? 128 : 8);
   // Row-major traversal reuses each string and accumulates column and row counts
   // together. Numeric classification avoids allocating an object for every cell.
   for (let rowIndex = 0; rowIndex < normalizedSequences.length; rowIndex++) {
@@ -210,56 +222,70 @@ export function* calculateMsaAnalysisStoreCooperative(
     for (let index = 0; index < alignmentLength; index++) {
       if ((++checkpoint & 16383) === 0) yield;
       const code = normalized.charCodeAt(index);
-      const kind = Number.isNaN(code) ? 6 : (COLUMN_KIND[code] ?? 5);
-      overviewCounts[Number.isNaN(code) ? 7 : (OVERVIEW_KIND[code] ?? 6)]++;
-      if (kind < 4) {
-        nucleotideCounts[index * 4 + kind]++; canonicalCount++;
-        if (kind === 1 || kind === 2) gcCount++;
-      } else if (kind === 4) { ambiguityCounts[index]++; ambiguityCount++; }
-      else if (kind === 5) { unknownCounts[index]++; unknownCount++; }
+      const kind = Number.isNaN(code) ? stride + 2 : (kinds[code] ?? stride + 1);
+      const overviewIndex = protein ? (kind === stride + 2 ? GAP_CODE : code) : (Number.isNaN(code) ? 7 : (OVERVIEW_KIND[code] ?? 6));
+      overviewCounts[overviewIndex]++;
+      if (kind < stride) {
+        residueCounts[index * stride + kind]++; canonicalCount++;
+        if (!protein && (kind === 1 || kind === 2)) gcCount++;
+      } else if (kind === stride) { ambiguityCounts[index]++; ambiguityCount++; }
+      else if (kind === stride + 1) { unknownCounts[index]++; unknownCount++; }
       else { gapCounts[index]++; gapCount++; }
     }
     if (basicRows) {
       const source = sequences[rowIndex] as MSASequence;
       const nonGapLength = canonicalCount + ambiguityCount + unknownCount;
-    const divisor = alignmentLength > 0 ? alignmentLength : 1;
-    basicRows.push({
-      rowKey: rowKeyForSequence(source, rowIndex),
-      sequenceId: source.id,
-      originalIndex: source.originalIndex ?? rowIndex,
-      sequenceLength: normalized.length,
-      rawLength: source.sequence.length,
-      ungappedLength: nonGapLength,
-      nonGapLength,
-      alignmentLength: alignmentLength,
-      canonicalCount,
-      ambiguityCount,
-      unknownCount,
-      gapCount,
-      gapFraction: alignmentLength > 0 ? gapCount / divisor : 0,
-      coverage: alignmentLength > 0
-        ? (canonicalCount + ambiguityCount + unknownCount) / divisor
-        : 0,
-      informativeCoverage: alignmentLength > 0 ? canonicalCount / divisor : 0,
-      ambiguityFraction: alignmentLength > 0 ? ambiguityCount / divisor : 0,
-      unknownFraction: alignmentLength > 0 ? unknownCount / divisor : 0,
-      gcFraction: canonicalCount > 0 ? gcCount / canonicalCount : null
-    });
+      const divisor = alignmentLength > 0 ? alignmentLength : 1;
+      basicRows.push({
+        rowKey: rowKeyForSequence(source, rowIndex),
+        sequenceId: source.id,
+        originalIndex: source.originalIndex ?? rowIndex,
+        sequenceLength: normalized.length,
+        rawLength: source.sequence.length,
+        ungappedLength: nonGapLength,
+        nonGapLength,
+        alignmentLength: alignmentLength,
+        canonicalCount,
+        ambiguityCount,
+        unknownCount,
+        gapCount,
+        gapFraction: alignmentLength > 0 ? gapCount / divisor : 0,
+        coverage: alignmentLength > 0
+          ? (canonicalCount + ambiguityCount + unknownCount) / divisor
+          : 0,
+        informativeCoverage: alignmentLength > 0 ? canonicalCount / divisor : 0,
+        ambiguityFraction: alignmentLength > 0 ? ambiguityCount / divisor : 0,
+        unknownFraction: alignmentLength > 0 ? unknownCount / divisor : 0,
+        gcFraction: options.alphabet !== "protein" && canonicalCount > 0 ? gcCount / canonicalCount : null
+      });
     }
   }
-  OVERVIEW_BASES.forEach((base, index) => { baseCounts[base] = overviewCounts[index]; });
+  if (protein) {
+    for (const symbol of PROTEIN_SYMBOLS) baseCounts[symbol] = overviewCounts[symbol.charCodeAt(0)];
+    baseCounts.gap = overviewCounts[GAP_CODE];
+  } else {
+    OVERVIEW_BASES.forEach((base, index) => { baseCounts[base] = overviewCounts[index]; });
+  }
   for (let index = 0; index < alignmentLength; index += 1) {
     if ((index & 2047) === 0) yield;
-    const aCount = nucleotideCounts[index * 4], cCount = nucleotideCounts[index * 4 + 1];
-    const gCount = nucleotideCounts[index * 4 + 2], fourthCount = nucleotideCounts[index * 4 + 3];
     const ambiguityCount = ambiguityCounts[index], unknownCount = unknownCounts[index], gapCount = gapCounts[index];
-    const canonicalCount = aCount + cCount + gCount + fourthCount;
+    const offset = index * stride;
+    let canonicalCount = 0, dominantCount = 0, observedCanonicalTypes = 0;
+    let tied = "";
+    for (let k = 0; k < stride; k++) {
+      const count = residueCounts[offset + k];
+      if (!count) continue;
+      canonicalCount += count;
+      observedCanonicalTypes++;
+      if (count > dominantCount) {
+        dominantCount = count;
+        tied = symbols[k];
+      } else if (count === dominantCount) {
+        tied += symbols[k];
+      }
+    }
     canonicalCounts[index] = canonicalCount;
-    nucleotideCounts.set([aCount, cCount, gCount, fourthCount], index * 4);
-    ambiguityCounts[index] = ambiguityCount;
-    unknownCounts[index] = unknownCount;
-    gapCounts[index] = gapCount;
-    gcCounts[index] = gCount + cCount;
+    if (!protein) gcCounts[index] = residueCounts[offset + 1] + residueCounts[offset + 2];
     informativeResidues += canonicalCount;
     ambiguityResidues += ambiguityCount;
     unknownResidues += unknownCount;
@@ -267,51 +293,29 @@ export function* calculateMsaAnalysisStoreCooperative(
       ? (canonicalCount + ambiguityCount + unknownCount) / totalRows
       : 0;
 
-    const baseVector: Array<[string, number]> = [
-      ["A", aCount],
-      ["C", cCount],
-      ["G", gCount],
-      [fourthBase, fourthCount]
-    ];
-    let dominantBase = "N";
-    let dominantCount = 0;
-    let observedCanonicalTypes = 0;
-    for (const [base, count] of baseVector) {
-      if (count > 0) observedCanonicalTypes += 1;
-      if (count > dominantCount) {
-        dominantBase = base;
-        dominantCount = count;
-      }
-    }
     dominantCounts[index] = dominantCount;
-    majorityConsensus[index] = dominantBase;
-    const tiedBases = canonicalCount > 0
-      ? baseVector
-          .filter(([, count]) => count === dominantCount)
-          .map(([base]) => base)
-      : [];
-    iupacConsensus[index] = tiedBases.length
-      ? iupacForBases(tiedBases, options.alphabet)
-      : "N";
+    majorityConsensus[index] = tied[0] ?? (protein ? "X" : "N");
+    iupacConsensus[index] = protein ? proteinTieConsensus(tied) : iupacForBases([...tied], options.alphabet);
 
     if (canonicalCount > 0) {
       flags[index] |= COLUMN_STATS_FLAGS.informative;
       informativeColumns += 1;
       conservationTotal += dominantCount / canonicalCount;
       let columnEntropy = 0;
-      for (const [, count] of baseVector) {
+      for (let k = 0; k < stride; k++) {
+        const count = residueCounts[offset + k];
         if (count <= 0) continue;
         const probability = count / canonicalCount;
         columnEntropy -= probability * Math.log2(probability);
       }
       entropyBits[index] = columnEntropy;
-      entropyTotal += columnEntropy / 2;
+      entropyTotal += columnEntropy / entropyMax;
     }
     if (observedCanonicalTypes >= 2) {
       flags[index] |= COLUMN_STATS_FLAGS.variable;
       variableColumns += 1;
     }
-    if (tiedBases.length > 1) {
+    if (tied.length > 1) {
       flags[index] |= COLUMN_STATS_FLAGS.majorityTie;
     }
     if (totalRows > 0 && gapCount / totalRows >= 0.5) {
@@ -330,7 +334,8 @@ export function* calculateMsaAnalysisStoreCooperative(
       length: alignmentLength,
       totalRows,
       canonicalCounts,
-      nucleotideCounts,
+      nucleotideCounts: protein ? new Uint32Array(0) : residueCounts,
+      ...(protein && { aminoAcidCounts: residueCounts }),
       ambiguityCounts,
       unknownCounts,
       gapCounts,
@@ -351,7 +356,7 @@ export function* calculateMsaAnalysisStoreCooperative(
       unknownResidues,
       informativeColumns,
       gcFraction:
-        canonicalBaseCount > 0
+        !protein && canonicalBaseCount > 0
           ? (baseCounts.G + baseCounts.C) / canonicalBaseCount
           : null,
       averageConservation:
@@ -445,7 +450,7 @@ export function* calculateRowQcStatsCooperative(
       informativeCoverage: resolvedAlignmentLength > 0 ? canonicalCount / divisor : 0,
       ambiguityFraction: resolvedAlignmentLength > 0 ? ambiguityCount / divisor : 0,
       unknownFraction: resolvedAlignmentLength > 0 ? unknownCount / divisor : 0,
-      gcFraction: canonicalCount > 0 ? gcCount / canonicalCount : null
+      gcFraction: options.alphabet !== "protein" && canonicalCount > 0 ? gcCount / canonicalCount : null
     });
   }
   return result;
@@ -509,7 +514,8 @@ function isCanonicalPossibilitySet(value: Set<string> | null): value is Set<stri
   return value !== null && value.size === 1;
 }
 
-export function classifyDifference(base: string, referenceBase: string): DifferenceKind {
+export function classifyDifference(base: string, referenceBase: string, alphabet?: SequenceAlphabet): DifferenceKind {
+  if (alphabet === "protein") return proteinDifference(base, referenceBase);
   const baseGap = isGap(base);
   const referenceGap = isGap(referenceBase);
   if (baseGap && referenceGap) {
@@ -544,17 +550,19 @@ export function normalizedIupacMotif(value: string) {
   return value.replace(/\s+/g, "").toUpperCase().replace(/U/g, "T");
 }
 
-export function validateIupacMotif(value: string) {
-  const query = normalizedIupacMotif(value);
+export function validateIupacMotif(value: string, alphabet?: SequenceAlphabet) {
+  const protein = alphabet === "protein";
+  const query = protein ? value.replace(/\s+/g, "").toUpperCase() : normalizedIupacMotif(value);
+  const alphabetCodes = protein ? proteinPossibilities : IUPAC_BASES;
   const invalidCharacters = Array.from(
-    new Set(query.split("").filter((base) => !IUPAC_BASES[base]))
+    new Set(query.split("").filter((base) => !alphabetCodes[base]))
   );
   return {
     valid: invalidCharacters.length === 0,
     query,
     invalidCharacters,
     error: invalidCharacters.length
-      ? `Invalid IUPAC motif character${invalidCharacters.length > 1 ? "s" : ""}: ${invalidCharacters.join(", ")}`
+      ? `Invalid ${protein ? "protein" : "IUPAC"} motif character${invalidCharacters.length > 1 ? "s" : ""}: ${invalidCharacters.join(", ")}`
       : null
   };
 }
@@ -563,9 +571,19 @@ function motifMatchesAt(
   sequence: string,
   query: string,
   start: number,
-  matchMode: NonNullable<MotifSearchOptions["matchMode"]>
+  matchMode: NonNullable<MotifSearchOptions["matchMode"]>,
+  protein: boolean
 ) {
   for (let offset = 0; offset < query.length; offset += 1) {
+    if (protein) {
+      const allowed = proteinPossibilities[query[offset]], observed = proteinPossibilities[sequence[start + offset]];
+      if (!observed || !allowed) return false;
+      const matches = matchMode === "strict"
+        ? [...observed].every(letter => allowed.includes(letter))
+        : [...observed].some(letter => allowed.includes(letter));
+      if (!matches) return false;
+      continue;
+    }
     const allowed = nucleotidePossibilities(query[offset] ?? "");
     const observed = nucleotidePossibilities(sequence[start + offset] ?? "");
     if (!allowed || !observed) {
@@ -592,7 +610,7 @@ function reverseComplementIupac(query: string) {
 
 function resolveMotifOptions(
   maxMatchesOrOptions: number | MotifSearchOptions
-): Required<Omit<MotifSearchOptions, "onMatch">> & Pick<MotifSearchOptions, "onMatch"> {
+): Required<Omit<MotifSearchOptions, "onMatch" | "alphabet">> & Pick<MotifSearchOptions, "onMatch"> {
   if (typeof maxMatchesOrOptions === "number") {
     return {
       maxMatches: Math.max(0, maxMatchesOrOptions),
@@ -613,7 +631,9 @@ export function* searchIupacMotifMatchesCooperative(
   motif: string,
   maxMatchesOrOptions: number | MotifSearchOptions = Number.POSITIVE_INFINITY
 ): CooperativeTask<MotifSearchResult> {
-  const validation = validateIupacMotif(motif);
+  const alphabet = typeof maxMatchesOrOptions === "number" ? undefined : maxMatchesOrOptions.alphabet;
+  const protein = alphabet === "protein";
+  const validation = validateIupacMotif(motif, alphabet);
   if (!validation.valid) {
     throw new Error(validation.error ?? "Invalid IUPAC motif.");
   }
@@ -622,7 +642,7 @@ export function* searchIupacMotifMatchesCooperative(
     return { matches: [], totalCount: 0, truncated: false };
   }
   const options = resolveMotifOptions(maxMatchesOrOptions);
-  const reverseQuery = reverseComplementIupac(query);
+  const reverseQuery = protein ? query : reverseComplementIupac(query);
   const strandQueries: Array<{ query: string; strand: "+" | "-" }> = [
     { query, strand: "+" }
   ];
@@ -647,7 +667,7 @@ export function* searchIupacMotifMatchesCooperative(
       if (!isGap(base)) {
         sequencePosition += 1;
         ungapped.push({
-          base: normalizedNucleotide(base),
+          base: protein ? base : normalizedNucleotide(base),
           alignmentPosition: index + 1,
           sequencePosition
         });
@@ -658,7 +678,7 @@ export function* searchIupacMotifMatchesCooperative(
     for (const strandQuery of strandQueries) {
       for (let start = 0; start <= searchable.length - strandQuery.query.length; start += 1) {
         if ((++checkpoint & 4095) === 0) yield;
-        if (!motifMatchesAt(searchable, strandQuery.query, start, options.matchMode)) {
+        if (!motifMatchesAt(searchable, strandQuery.query, start, options.matchMode, protein)) {
           continue;
         }
         totalCount += 1;
@@ -797,7 +817,7 @@ export function* calculateRangeStatsCooperative({
         continue;
       }
       const referenceBase = normalizedReference?.[position - 1] ?? "";
-      const difference = classifyDifference(base, referenceBase);
+      const difference = classifyDifference(base, referenceBase, alphabet);
       if (difference === "insertion") {
         insertionCount += 1;
       } else if (difference === "deletion") {
@@ -808,6 +828,11 @@ export function* calculateRangeStatsCooperative({
         unknownComparisonCount += 1;
       } else if (difference === "substitution") {
         substitutionCount += 1;
+        if (alphabet === "protein") {
+          if (canonicalMetricBase(base, alphabet) && canonicalMetricBase(referenceBase, alphabet)) comparableCanonicalCount++;
+          else unclassifiedSubstitutionCount++;
+          continue;
+        }
         const baseSet = nucleotidePossibilities(base);
         const referenceSet = nucleotidePossibilities(referenceBase);
         if (isCanonicalPossibilitySet(baseSet) && isCanonicalPossibilitySet(referenceSet)) {
@@ -854,7 +879,7 @@ export function* calculateRangeStatsCooperative({
     averageCoverage: averageAll((column) => column.coverage),
     averageEntropy: averageInformative((column) => column.normalizedEntropy ?? 0),
     variableColumns: rangeColumns.filter((column) => column.variation > 0).length,
-    gcFraction: canonicalBases > 0 ? gcBases / canonicalBases : null,
+    gcFraction: alphabet !== "protein" && canonicalBases > 0 ? gcBases / canonicalBases : null,
     baseCounts,
     consensusSegment: scopedConsensus,
     substitutionCount,

@@ -1,6 +1,7 @@
 import { NamedDownload } from "../../components/common/NamedDownload";
 import { ChevronLeft, ChevronRight, Download, LocateFixed, Search, Settings2, SlidersHorizontal, BarChart3, ZoomIn, ZoomOut, Columns2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { proteinText } from "../../lib/i18n/protein";
 import { useLanguage } from "../../lib/i18n/useLanguage";
 import { viewerText } from "../../lib/i18n/viewerWorkflow";
 import type { MsaViewerToolbarProps } from "./MsaViewerToolbar";
@@ -24,13 +25,13 @@ export function MsaViewerToolbar(p: MsaViewerToolbarProps) {
     document.addEventListener("pointerdown", outside); return () => document.removeEventListener("pointerdown", outside);
   }, []);
   function closeMenu(element: HTMLElement) { const menu = element.closest("details"); if (menu) { menu.open = false; menu.querySelector<HTMLElement>("summary")?.focus(); } }
-  const label = mode === "name" ? d.results.viewer.search : mode === "motif" ? d.results.viewer.motifSearch : d.results.viewer.jumpTo;
+  const label = mode === "name" ? d.results.viewer.search : mode === "motif" ? (p.protein ? proteinText[locale].motif : d.results.viewer.motifSearch) : d.results.viewer.jumpTo;
   const searchValue = mode === "name" ? query : mode === "motif" ? s.motifQuery : p.jumpPosition;
   return <section data-msa-toolbar="true" ref={toolbar}>
     <div className="msa-command" data-msa-command-bar="true" role="toolbar" aria-label={t.commandBar}>
       <div className="msa-search"><Search size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
-        <select aria-label={w.searchType} value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="name">{w.nameSearch}</option>{!p.analysisDisabled && <option value="motif">{w.motifSearch}</option>}<option value="position">{w.positionSearch}</option></select>
-        <input className="msa-search-input" aria-label={label} placeholder={mode === "name" ? w.namePlaceholder : mode === "motif" ? d.results.viewer.motifPlaceholder : d.results.viewer.jumpPlaceholder}
+        <select aria-label={w.searchType} value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="name">{w.nameSearch}</option>{!p.analysisDisabled && <option value="motif">{p.protein ? proteinText[locale].motif : w.motifSearch}</option>}<option value="position">{w.positionSearch}</option></select>
+        <input className="msa-search-input" aria-label={label} placeholder={mode === "name" ? w.namePlaceholder : mode === "motif" ? (p.protein ? proteinText[locale].motifHint : d.results.viewer.motifPlaceholder) : d.results.viewer.jumpPlaceholder}
           type="search" inputMode={mode === "position" ? "numeric" : undefined} spellCheck={false} value={searchValue}
           aria-invalid={mode === "position" ? Boolean(p.jumpError) : mode === "motif" && Boolean(p.motifValidationError)}
           aria-describedby={mode === "position" ? "msa-position-feedback" : undefined}
@@ -46,10 +47,10 @@ export function MsaViewerToolbar(p: MsaViewerToolbarProps) {
         {mode === "position" && <button type="button" className="msa-command-action" aria-label={d.results.viewer.jumpTo} onClick={p.onJump}><LocateFixed size={16}/></button>}
         {mode === "motif" && <details className="msa-search-options" data-msa-popup="true"><summary aria-label={w.moreOptions}><SlidersHorizontal size={16}/></summary><div className="msa-popup"><button type="button" className="msa-popup-dismiss" onClick={e => closeMenu(e.currentTarget)}>{w.close}</button>
           <label>{t.motifMatchMode}<select aria-label={t.motifMatchMode} value={s.motifMatchMode} onChange={e => p.onPatch({ motifMatchMode: e.target.value as ViewerState["motifMatchMode"], activeMotifIndex: 0 })}><option value="strict">{t.motifMatchModes.strict}</option><option value="possible">{t.motifMatchModes.possible}</option></select></label>
-          <label>{t.motifStrandMode}<select aria-label={t.motifStrandMode} value={s.motifStrandMode} onChange={e => p.onPatch({ motifStrandMode: e.target.value as ViewerState["motifStrandMode"], activeMotifIndex: 0 })}><option value="forward">{t.motifStrandModes.forward}</option><option value="both">{t.motifStrandModes.both}</option></select></label>
+          {!p.protein && <label>{t.motifStrandMode}<select aria-label={t.motifStrandMode} value={s.motifStrandMode} onChange={e => p.onPatch({ motifStrandMode: e.target.value as ViewerState["motifStrandMode"], activeMotifIndex: 0 })}><option value="forward">{t.motifStrandModes.forward}</option><option value="both">{t.motifStrandModes.both}</option></select></label>}
           <select className="w-full" aria-label={t.motifHits} disabled={!p.motifMatches.length} value={p.motifMatches.length ? s.activeMotifIndex : ""} onChange={e => p.onMotifSelect(Number(e.target.value))}>
             {!p.motifMatches.length && <option value="">{t.motifHits}</option>}
-            {p.motifMatches.slice(Math.max(0, s.activeMotifIndex - 100), Math.max(200, s.activeMotifIndex + 100)).map((match, offset) => { const index = Math.max(0, s.activeMotifIndex - 100) + offset; return <option key={index} value={index}>{index + 1}. {match.sequenceId} · {match.strand} · {w.alignmentPosition} {match.alignmentStart}–{match.alignmentEnd}</option>; })}
+            {p.motifMatches.slice(Math.max(0, s.activeMotifIndex - 100), Math.max(200, s.activeMotifIndex + 100)).map((match, offset) => { const index = Math.max(0, s.activeMotifIndex - 100) + offset; return <option key={index} value={index}>{index + 1}. {match.sequenceId} · {!p.protein && `${match.strand} · `} {w.alignmentPosition} {match.alignmentStart}–{match.alignmentEnd}</option>; })}
           </select>
           {p.motifMatches[s.activeMotifIndex] && <details><summary>{w.details}</summary><p>{w.nameSearch}: {p.motifMatches[s.activeMotifIndex].sequenceId}</p><p>{w.sequencePosition}: {p.motifMatches[s.activeMotifIndex].sequenceStart}–{p.motifMatches[s.activeMotifIndex].sequenceEnd}</p></details>}
           {p.motifMatchesTruncated && <p>{t.motifStoredLimit.replace("{stored}", String(p.motifMatches.length)).replace("{total}", String(p.motifMatchCount))}</p>}
@@ -67,7 +68,7 @@ export function MsaViewerToolbar(p: MsaViewerToolbarProps) {
     </div>
     {mode === "position" && <div className="msa-search-feedback" id="msa-position-feedback"><span>{viewerText(w.positionHint, { mode: s.coordinateMode === "reference" ? w.referencePosition : w.alignmentPosition, max: p.positionMaximum ?? p.alignmentLength })}</span>{p.jumpError && <span role="alert" className="text-rose-700">{p.jumpError}</span>}{p.onRevealPosition && <button type="button" onClick={p.onRevealPosition}>{w.revealPosition}</button>}</div>}
     {mode === "motif" && p.motifValidationError && <p role="alert" className="msa-search-feedback text-rose-700">{p.motifValidationError}</p>}
-    {mode !== "motif" && s.motifQuery.trim() && <div className="msa-search-feedback" role="status"><button type="button" onClick={() => setMode("motif")}>{w.motifSearch}: {s.motifQuery} · {p.motifMatchCount}</button><button type="button" onClick={() => p.onPatch({motifQuery: "", activeMotifIndex: 0})}>{refinementText[locale].clearSearch}</button></div>}
+    {mode !== "motif" && s.motifQuery.trim() && <div className="msa-search-feedback" role="status"><button type="button" onClick={() => setMode("motif")}>{p.protein ? proteinText[locale].motif : w.motifSearch}: {s.motifQuery} · {p.motifMatchCount}</button><button type="button" onClick={() => p.onPatch({motifQuery: "", activeMotifIndex: 0})}>{refinementText[locale].clearSearch}</button></div>}
     {p.analysisDisabled && p.neutralReason && <p role="status" className="msa-search-feedback">{p.neutralReason}</p>}
   </section>;
 }

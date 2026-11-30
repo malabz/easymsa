@@ -425,7 +425,6 @@ export function SubmitJobForm() {
             </div>
           </div>}
           {!protein && exampleUndone && <p className="work-hint" role="status">{t.exampleUndone}</p>}
-          <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
           <div className="submission-input-notes">
             <div className="submission-input-help">
               <Link className="work-link" to={HELP_LINKS.input}>{t.help}</Link>
@@ -451,6 +450,7 @@ export function SubmitJobForm() {
             <TaskMetadataFields register={register} errors={errors} disabled={submitting || examplePending} onSuggestName={suggestName}
               namePlaceholder={protein ? (locale === "zh" ? "例如：蛋白质家族比对" : "e.g. Protein family alignment") : undefined} />
           </div>
+          <GzipUploadOption enabled={gzipEnabled} skip={skipGzip} onChange={setGzipEnabled} />
           <details className="work-parameters" open={advancedOpen} onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
             <summary><span className="submission-advanced-label"><span><SlidersHorizontal size={15} aria-hidden="true" />{t.advanced}</span>
               <small>{!protein && `${preprocessSummary} · `}{parameterSummary}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
