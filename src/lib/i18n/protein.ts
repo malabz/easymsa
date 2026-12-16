@@ -43,4 +43,4 @@ export const proteinText = {
   }
 } as const;
 
-export const muscleProject = "https://github.com/pinglu-zhang/MUSCLE5";
+export const muscleProject = "https://github.com/pinglu-zhang/SuperMUSCLE";

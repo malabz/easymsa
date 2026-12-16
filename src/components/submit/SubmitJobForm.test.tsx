@@ -109,7 +109,7 @@ it("keeps nucleotide and protein inputs separate and sends only protein options"
   expect(nucleotide).toHaveAttribute("aria-selected", "true");
   await user.click(protein);
   expect(screen.getByText(/has not been peer reviewed/)).toBeVisible();
-  expect(screen.getByRole("link", {name: "View source on GitHub"})).toHaveAttribute("href", "https://github.com/pinglu-zhang/MUSCLE5");
+  expect(screen.getByRole("link", {name: "View source on GitHub"})).toHaveAttribute("href", "https://github.com/pinglu-zhang/SuperMUSCLE");
   const modes = screen.getByLabelText("MUSCLE5 alignment mode");
   expect(modes).toHaveValue("auto");
   expect(screen.queryByRole("checkbox", { name: "Realign after alignment" })).toBeNull();
