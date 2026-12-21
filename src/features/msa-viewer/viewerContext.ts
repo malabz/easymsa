@@ -1,3 +1,4 @@
+import { normalizeProteinAlgorithmName } from "../../lib/algorithmNames";
 import type { ResultFile, ResultSummary } from "../../lib/types/result";
 
 export type MsaViewerSourceType = "server-job" | "local-file" | "pasted" | "public-example";
@@ -52,8 +53,8 @@ export function createServerViewerContext(
       ...(stage ? { stage } : {})
     },
     algorithm: {
-      requested: summary.algorithm?.name ?? null,
-      resolved: summary.algorithm?.resolvedName ?? null
+      requested: summary.algorithm?.name ? normalizeProteinAlgorithmName(summary.algorithm.name) : null,
+      resolved: summary.algorithm?.resolvedName ? normalizeProteinAlgorithmName(summary.algorithm.resolvedName) : null
     },
     preprocess: {
       mode: summary.preprocess.mode,

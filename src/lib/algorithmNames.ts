@@ -17,6 +17,12 @@ export type DisplayAlgorithmName =
  * older responses. Auto's final method does not by itself establish whether
  * model selection or the server's default strategy led to that method.
  */
+export function normalizeProteinAlgorithmName(name: string): string {
+  if (name === "muscle5") return "SuperMUSCLE";
+  if (/^MUSCLE5(\s|$)/.test(name)) return name.replace(/^MUSCLE5/, "SuperMUSCLE");
+  return name;
+}
+
 export function displayAlgorithmLabel(
   requestedName: string | null | undefined,
   resolvedName: string | null | undefined,
@@ -24,7 +30,8 @@ export function displayAlgorithmLabel(
   autoResolvedTemplate: string
 ): string {
   const effectiveName = resolvedName ?? requestedName ?? "auto";
-  if (effectiveName === "muscle5") return "MUSCLE5";
+  const normalized = normalizeProteinAlgorithmName(effectiveName);
+  if (normalized !== effectiveName) return normalized;
   const label = labels[effectiveName] ?? effectiveName;
   if (requestedName === "auto" && resolvedName) {
     return autoResolvedTemplate.replace("{value}", label);

@@ -108,9 +108,10 @@ it("keeps nucleotide and protein inputs separate and sends only protein options"
   const protein = screen.getByRole("tab", { name: "Protein" });
   expect(nucleotide).toHaveAttribute("aria-selected", "true");
   await user.click(protein);
-  expect(screen.getByText(/has not been peer reviewed/)).toBeVisible();
+  expect(screen.getByText(/SuperMUSCLE.*has not been peer reviewed/)).toBeVisible();
+  expect(screen.queryByText(/MUSCLE5/)).toBeNull();
   expect(screen.getByRole("link", {name: "View source on GitHub"})).toHaveAttribute("href", "https://github.com/pinglu-zhang/SuperMUSCLE");
-  const modes = screen.getByLabelText("MUSCLE5 alignment mode");
+  const modes = screen.getByLabelText("SuperMUSCLE alignment mode");
   expect(modes).toHaveValue("auto");
   expect(screen.queryByRole("checkbox", { name: "Realign after alignment" })).toBeNull();
   const paste = screen.getByLabelText("FASTA sequences");
@@ -168,7 +169,7 @@ it('asks before replacing a protein draft, preserves settings and restores the o
   const original = '>a\nMKEL\n>b\nMKDL';
   await user.click(screen.getByRole('tab', { name: 'Protein' }));
   await user.type(paste, original);
-  await user.selectOptions(screen.getByLabelText('MUSCLE5 alignment mode'), 'super5');
+  await user.selectOptions(screen.getByLabelText('SuperMUSCLE alignment mode'), 'super5');
   const name = screen.getByLabelText('Job name');
   await user.clear(name); await user.type(name, 'My proteins');
   await user.click(advancedToggle());
@@ -183,7 +184,7 @@ it('asks before replacing a protein draft, preserves settings and restores the o
   await screen.findByText(myoglobinLoaded);
   expect(name).toHaveValue('My proteins');
   expect(threads).toHaveValue(2);
-  expect(screen.getByLabelText('MUSCLE5 alignment mode')).toHaveValue('super5');
+  expect(screen.getByLabelText('SuperMUSCLE alignment mode')).toHaveValue('super5');
   await user.click(screen.getByRole('tab', { name: 'Nucleotide DNA / RNA' }));
   expect(paste).toHaveValue(dna);
   await user.click(screen.getByRole('tab', { name: 'Protein' }));

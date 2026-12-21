@@ -480,7 +480,7 @@ export function SubmitJobForm() {
           <strong><FileText size={16} />{t.summary}</strong>
           <span className="max-w-64 truncate" data-ready={summaryInput !== t.inputPending} title={summaryInput}>{summaryInput}</span>
           <dl className="submission-summary-settings">
-            <div><dt>{t.summaryMethod}</dt><dd>{protein ? `MUSCLE5 · ${p[proteinMode]}` : d.submit.algorithms[algorithm]}</dd></div>
+            <div><dt>{t.summaryMethod}</dt><dd>{protein ? `SuperMUSCLE · ${p[proteinMode]}` : d.submit.algorithms[algorithm]}</dd></div>
             {!protein && <div><dt>{t.summaryPreprocess}</dt><dd>{preprocessSummary}</dd></div>}
             {!protein && <div><dt>{t.summaryRefinement}</dt><dd>{refinementActive ? t.enabled : t.disabled}</dd></div>}
             <div><dt className="sr-only">{t.summaryParameters}</dt><dd>{parameterSummary}</dd></div>

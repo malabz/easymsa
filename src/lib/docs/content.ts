@@ -155,7 +155,7 @@ const zh: DocsSection[] = [
             "items": [
               "在线比对至少需要两条序列。",
               "蛋白质标签接受氨基酸字母 A–Z，包括 B、J、O、U、X、Z。已有缺口（- 或 .）不计入残基数，新比对会重新确定缺口位置。请先去掉终止符（*）。",
-              "蛋白质使用尚未经过同行评审的 MUSCLE5 加速版本。自动模式在超过 500 条，或超过 100 条且条数乘以总残基数超过 5,000 万时使用 super5，其余使用 align。也可手动指定模式。任务页会显示实际执行的模式。",
+              "蛋白质比对使用尚未经过同行评审的 SuperMUSCLE。自动模式在超过 500 条，或超过 100 条且条数乘以总残基数超过 5,000 万时使用 super5，其余使用 align。也可手动指定模式。任务页会显示实际执行的模式。",
               "每条记录的第一行必须以 > 开头，后面的文本作为序列名称。",
               "序列可以分成多行；提交时会连接为一条连续序列。",
               "建议使用唯一且简短的序列名称，便于搜索、设为对照序列和导出。"
@@ -879,7 +879,7 @@ const en: DocsSection[] = [
             "items": [
               "Online alignment requires at least two sequences.",
               "The Protein tab accepts amino acid letters A–Z, including B, J, O, U, X and Z. Existing gaps (- or .) are excluded from the residue count and realigned. Remove stop markers (*) first.",
-              "Protein alignment uses an accelerated version of MUSCLE5 that has not been peer reviewed. Automatic mode selects super5 above 500 sequences, or above 100 when the count times total residues exceeds 50 million. Otherwise it uses align. You can also select a mode manually. The job page shows the mode that ran.",
+              "Protein alignment uses SuperMUSCLE, which has not been peer reviewed. Automatic mode selects super5 above 500 sequences, or above 100 when the count times total residues exceeds 50 million. Otherwise it uses align. You can also select a mode manually. The job page shows the mode that ran.",
               "The first line of each record must begin with >; the remaining text is used as the sequence name.",
               "Sequences may span multiple lines, which are joined during submission.",
               "Use unique, concise sequence names to simplify search, reference selection, and export."

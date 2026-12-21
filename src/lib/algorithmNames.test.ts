@@ -65,4 +65,11 @@ describe("displayAlgorithmLabel", () => {
     const common = dictionary[locale].common;
     expect(displayAlgorithmLabel("auto", plan, common.algorithmNames, common.algorithmAutoResolved)).toBe(expected);
   });
+
+  it("displays protein alignments as SuperMUSCLE for both current and legacy records", () => {
+    expect(displayAlgorithmLabel("muscle5", null, labels, template)).toBe("SuperMUSCLE");
+    expect(displayAlgorithmLabel("muscle5", "MUSCLE5 -align", labels, template)).toBe("SuperMUSCLE -align");
+    expect(displayAlgorithmLabel("muscle5", "MUSCLE5 -super5", labels, template)).toBe("SuperMUSCLE -super5");
+    expect(displayAlgorithmLabel("muscle5", "SuperMUSCLE -align", labels, template)).toBe("SuperMUSCLE -align");
+  });
 });
