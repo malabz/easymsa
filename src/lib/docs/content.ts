@@ -84,11 +84,19 @@ function aiAgentsSection(locale: Locale): DocsSection {
             type: "list",
             items: zh ? [
               "easymsa_cloud 将序列上传至 EasyMSA，自动选择 DNA/RNA 比对方法，支持用 ReAlign-N 优化核酸比对。蛋白质比对使用 SuperMUSCLE。云端任务会返回交互式查看器链接。",
-              "local 在本机离线运行已安装的命令行工具，包括 supermuscle、mafft、muscle、halign、fmalign2 和 minipoa。"
+              "local 在本机离线运行已安装的命令行工具，包括 supermuscle、mafft、muscle、halign、fmalign2 和 minipoa。对保密数据可传 --privacy local_only 单次强制离线执行。"
             ] : [
               "easymsa_cloud uploads sequences to EasyMSA. It selects a method for DNA/RNA, offers optional ReAlign-N refinement for nucleotide alignments and uses SuperMUSCLE for proteins. Cloud jobs return a direct link to the interactive viewer.",
-              "local runs installed command-line tools offline, including supermuscle, mafft, muscle, halign, fmalign2 and minipoa."
+              "local runs installed command-line tools offline, including supermuscle, mafft, muscle, halign, fmalign2 and minipoa. Pass --privacy local_only for one-off confidential offline runs."
             ]
+          },
+          {
+            type: "code",
+            label: zh ? "快速自检与命令行安装 (PyPI)" : "Quick verification and CLI install (PyPI)",
+            language: "bash",
+            code: `uvx easymsa-mcp inspect --demo --json
+pip install easymsa-mcp
+easymsa-mcp align cohort.fasta -o local-run --privacy local_only`
           },
           {
             type: "paragraph",
@@ -148,8 +156,10 @@ function aiAgentsSection(locale: Locale): DocsSection {
               : "Run this command from your project directory to install the skill in a Claude Code, Antigravity, Cursor, Codex or Gemini CLI workspace."
           },
           {
-            type: "code", label: zh ? "安装 Skill" : "Install the skill", language: "bash",
-            code: "npx skills add malabz/easymsa-mcp"
+            type: "code", label: zh ? "安装 Skill（交互式 / 非交互式）" : "Install the skill (interactive / non-interactive)", language: "bash",
+            code: `npx skills add malabz/easymsa-mcp
+npx --yes skills add malabz/easymsa-mcp --agent codex -y
+python3 -I -S .agents/skills/multiple-sequence-alignment/scripts/fasta_qc.py --demo --json`
           },
           {
             type: "links",
