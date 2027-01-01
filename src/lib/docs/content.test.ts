@@ -38,6 +38,27 @@ describe("documentation content", () => {
     }
   });
 
+  it.each(["zh", "en"] as const)("finds the agent guides and provides usable MCP configurations in %s", (locale) => {
+    const sections = docsContent[locale];
+    const agents = sections[sections.findIndex(section => section.id === "faq") - 1];
+    expect(agents.id).toBe("ai-agents");
+    for (const [query, articleId] of [
+      ["MCP uvx stdio", "mcp-setup"],
+      ["Streamable HTTP", "mcp-setup"],
+      ["SKILL.md Gemini CLI", "msa-skill"]
+    ]) {
+      expect(searchDocs(sections, query)[0]).toMatchObject({ sectionId: agents.id, articleId });
+    }
+    expect(searchDocs(sections, locale === "zh" ? "智能体" : "AI Agent")[0].sectionId).toBe(agents.id);
+    const configurations = agents.articles[0].blocks.flatMap(block =>
+      block.type === "code" && block.language === "json" ? [JSON.parse(block.code)] : []
+    );
+    expect(configurations).toEqual([
+      { mcpServers: { easymsa: { command: "uvx", args: ["easymsa-mcp"] } } },
+      { mcpServers: { "easymsa-cloud": { url: "https://api.easymsa.cn/mcp" } } }
+    ]);
+  });
+
   it("searches titles, body text, and keywords in both languages", () => {
     expect(searchDocs(docsContent.en, "IUPAC motif")).toEqual(expect.arrayContaining([expect.objectContaining({
       sectionId: "msa-viewer",

@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bot,
   ChartNoAxesCombined,
   CircleHelp,
   FileCode2,
@@ -42,6 +43,7 @@ const sectionIcons: Record<DocsSectionId, LucideIcon> = {
   "results-downloads": ChartNoAxesCombined,
   "msa-viewer": Rows3,
   metrics: BarChart3,
+  "ai-agents": Bot,
   faq: CircleHelp
 };
 
@@ -84,7 +86,7 @@ function DocsNavigation({
                 )}>
                   {index + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{section.title}</span>
+                <span className="min-w-0 flex-1 break-words">{section.title}</span>
               </button>
             </li>
           );

@@ -214,6 +214,20 @@ describe("DocsPage", () => {
     expect(screen.getByTestId("location-search")).toHaveTextContent("?section=faq&article=lost-token");
   });
 
+  it("copies the remote MCP configuration and links to the skill repository", async () => {
+    renderDocs("/docs?section=ai-agents");
+    expect(screen.getByRole("heading", { name: "AI Agent Integration (MCP & Skill)" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Copy example: Remote MCP configuration" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    expect(JSON.parse(writeText.mock.calls[0][0]).mcpServers["easymsa-cloud"].url).toBe("https://api.easymsa.cn/mcp");
+
+    fireEvent.click(screen.getByText("Portable MSA Agent Skill (SKILL.md)"));
+    expect(screen.getByRole("link", { name: /malabz\/easymsa-mcp/ })).toHaveAttribute(
+      "href", "https://github.com/malabz/easymsa-mcp"
+    );
+    expect(screen.getByText(/Cloud results are retained for 7 days/)).toBeVisible();
+  });
+
   it("exposes all three product entry routes", () => {
     renderDocs();
     expect(screen.getByRole("link", { name: /Submit a task/ })).toHaveAttribute("href", "/submit");

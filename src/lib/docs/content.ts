@@ -10,6 +10,7 @@ export const DOCS_SECTION_IDS = [
   "results-downloads",
   "msa-viewer",
   "metrics",
+  "ai-agents",
   "faq"
 ] as const;
 
@@ -52,6 +53,130 @@ ATGCTAGCTAGC
 ATGCTAGATAGC
 >sample_03
 ATG-TAGCTAGC`;
+
+function aiAgentsSection(locale: Locale): DocsSection {
+  const zh = locale === "zh";
+  return {
+    id: "ai-agents",
+    title: zh ? "AI 智能体接入 (MCP & Skill)" : "AI Agent Integration (MCP & Skill)",
+    summary: zh
+      ? "通过 MCP 让智能体调用 EasyMSA，再用可选的 Skill 指导它选择比对方法、检查结果。"
+      : "Connect your agent to EasyMSA with MCP. The optional skill guides method selection and result checks.",
+    keywords: ["AI", "Agent", "智能体", "MCP", "Skill", "SKILL.md", "Claude", "Cursor", "Codex", "Antigravity", "uvx", "easymsa-mcp"],
+    articles: [
+      {
+        id: "mcp-setup",
+        title: zh ? "两种 MCP 接入方式" : "Two Ways to Connect via MCP",
+        summary: zh
+          ? "处理本地文件或压缩包，推荐使用 uvx。直接粘贴 FASTA，可连接云端服务。"
+          : "Use uvx for local files and archives, or connect directly to the cloud for pasted FASTA.",
+        keywords: ["stdio", "Streamable HTTP", "FASTA", "本地", "云端"],
+        blocks: [
+          {
+            type: "callout",
+            tone: "tip",
+            title: zh ? "本地与云端混合模式（推荐用于本地文件）" : "Hybrid local and cloud MCP (recommended for local files)",
+            body: zh
+              ? "确认客户端可以运行 uvx easymsa-mcp，配置后将文件路径交给智能体。服务会流式读取 .fasta、.gz、.xz 或 .zip 大文件，无需将完整序列放入模型上下文。首次比对或重比对时，智能体会询问并保存你的默认后端。"
+              : "Make sure your client can run uvx easymsa-mcp. Once connected, give the agent a file path. The server streams large .fasta, .gz, .xz and .zip files without filling the model’s context window. On your first alignment or refinement, the agent asks which backend to use and saves your choice."
+          },
+          {
+            type: "list",
+            items: zh ? [
+              "easymsa_cloud 将序列上传至 EasyMSA，自动选择 DNA/RNA 比对方法，支持用 ReAlign-N 优化核酸比对。蛋白质比对使用 SuperMUSCLE。云端任务会返回交互式查看器链接。",
+              "local 在本机离线运行已安装的命令行工具，包括 supermuscle、mafft、muscle、halign、fmalign2 和 minipoa。"
+            ] : [
+              "easymsa_cloud uploads sequences to EasyMSA. It selects a method for DNA/RNA, offers optional ReAlign-N refinement for nucleotide alignments and uses SuperMUSCLE for proteins. Cloud jobs return a direct link to the interactive viewer.",
+              "local runs installed command-line tools offline, including supermuscle, mafft, muscle, halign, fmalign2 and minipoa."
+            ]
+          },
+          {
+            type: "paragraph",
+            text: zh
+              ? "将以下配置合并到客户端的 MCP 设置中，或运行对应的 Claude Code 或 Codex 命令。"
+              : "Merge this configuration into your client’s MCP settings, or run the command for Claude Code or Codex."
+          },
+          {
+            type: "code", label: zh ? "本地 MCP 配置 (stdio)" : "Local MCP configuration (stdio)", language: "json",
+            code: `{
+  "mcpServers": {
+    "easymsa": {
+      "command": "uvx",
+      "args": ["easymsa-mcp"]
+    }
+  }
+}`
+          },
+          {
+            type: "code", label: "Claude Code", language: "bash",
+            code: "claude mcp add --transport stdio easymsa -- uvx easymsa-mcp"
+          },
+          {
+            type: "code", label: "Codex", language: "bash",
+            code: "codex mcp add easymsa -- uvx easymsa-mcp"
+          },
+          {
+            type: "callout",
+            tone: "info",
+            title: zh ? "免安装云端 MCP (Streamable HTTP)" : "Zero-install remote cloud MCP (Streamable HTTP)",
+            body: zh
+              ? "支持 Streamable HTTP 的网页或桌面智能体可直接连接云端，本机无需安装 Python。粘贴最多 200,000 个字符的 FASTA，提交后即可查询任务状态、读取比对摘要和局部预览，或打开交互式查看器链接。"
+              : "Web and desktop agents that support Streamable HTTP can connect directly without a local Python installation. Paste up to 200,000 characters of FASTA, check job status, read a summary or a small preview, and open the interactive viewer link."
+          },
+          {
+            type: "code", label: zh ? "云端 MCP 配置" : "Remote MCP configuration", language: "json",
+            code: `{
+  "mcpServers": {
+    "easymsa-cloud": {
+      "url": "https://api.easymsa.cn/mcp"
+    }
+  }
+}`
+          }
+        ]
+      },
+      {
+        id: "msa-skill",
+        title: zh ? "可移植的多序列比对智能体技能 (SKILL.md)" : "Portable MSA Agent Skill (SKILL.md)",
+        summary: zh ? "为智能体安装多序列比对指南。" : "Install a multiple sequence alignment guide for your agent.",
+        keywords: ["Gemini CLI", "npx", "QC", "质控", "密码子", "codon"],
+        blocks: [
+          {
+            type: "paragraph",
+            text: zh
+              ? "在项目目录中运行以下命令，将 Skill 安装到 Claude Code、Antigravity、Cursor、Codex 或 Gemini CLI 工作区。"
+              : "Run this command from your project directory to install the skill in a Claude Code, Antigravity, Cursor, Codex or Gemini CLI workspace."
+          },
+          {
+            type: "code", label: zh ? "安装 Skill" : "Install the skill", language: "bash",
+            code: "npx skills add malabz/easymsa-mcp"
+          },
+          {
+            type: "links",
+            items: [{
+              label: zh ? "在 GitHub 查看开源项目 malabz/easymsa-mcp" : "Open-source repository on GitHub (malabz/easymsa-mcp)",
+              to: "https://github.com/malabz/easymsa-mcp"
+            }]
+          },
+          {
+            type: "paragraph",
+            text: zh
+              ? "SKILL.md 指导智能体在比对前检查序列质量和链方向，按核酸、蛋白质或密码子选择合适的方法。智能体只将摘要和必要的片段放入上下文，比对后再核对序列数、行宽和去除缺口后的序列。"
+              : "SKILL.md guides the agent through quality and strand checks, then helps it choose a nucleotide, protein or codon alignment method. The agent keeps only summaries and short slices in context. After alignment it checks the sequence count, row lengths and ungapped sequences."
+          },
+          {
+            type: "callout",
+            tone: "warning",
+            title: zh ? "妥善保管访问链接" : "Keep access links private",
+            body: zh
+              ? "云端结果保留 7 天，请及时下载。任何拿到带有 token 参数的链接的人都能访问该任务。请勿将链接放入公开对话、日志或代码仓库。"
+              : "Cloud results are retained for 7 days. Download them before they expire. Anyone with a link that includes the token parameter can access the job. Keep these links out of public chats, logs and repositories."
+          }
+        ]
+      }
+    ]
+  };
+}
 
 const zh: DocsSection[] = [
   {
@@ -660,6 +785,7 @@ const zh: DocsSection[] = [
       }
     ]
   },
+  aiAgentsSection("zh"),
   {
     "id": "faq",
     "title": "常见问题",
@@ -1383,6 +1509,7 @@ const en: DocsSection[] = [
       }
     ]
   },
+  aiAgentsSection("en"),
   {
     "id": "faq",
     "title": "Frequently asked questions",
