@@ -83,11 +83,11 @@ function aiAgentsSection(locale: Locale): DocsSection {
           {
             type: "list",
             items: zh ? [
-              "easymsa_cloud 将序列上传至 EasyMSA，自动选择 DNA/RNA 比对方法，支持用 ReAlign-N 优化核酸比对。蛋白质比对使用 SuperMUSCLE。云端任务会返回交互式查看器链接。",
-              "local 在本机离线运行已安装的命令行工具，内置与云端一致的 12 层 CART 决策树并优先调用课题组自研套件（SuperMUSCLE、HAlign-5、FMAlign2、minipoa、ReAlign-N；传统工具 MAFFT / MUSCLE / Clustal Omega 作为兼容回退）。对保密数据可传 --privacy local_only 单次强制离线执行。"
+              "easymsa_cloud（推荐首选）将序列上传至 EasyMSA，免安装调用云端完整自研 C++ 引擎栈（DNA/RNA 由 12 层 CART 决策树路由至 HAlign-5 / FMAlign2 / minipoa 并支持 ReAlign-N 精修；蛋白质使用 SuperMUSCLE），返回十亿格交互式查看器链接。",
+              "local 在本机离线运行已安装的命令行工具，优先通过 Conda（-c malab）或 GitHub 源码编译运行自研引擎；若本机无法运行自研软件，智能体会再次询问是否改走 easymsa_cloud，仅在两者均不可用时才回退至传统工具。对保密数据可传 --privacy local_only 单次强制离线执行。"
             ] : [
-              "easymsa_cloud uploads sequences to EasyMSA. It selects a method for DNA/RNA, offers optional ReAlign-N refinement for nucleotide alignments and uses SuperMUSCLE for proteins. Cloud jobs return a direct link to the interactive viewer.",
-              "local runs installed command-line tools offline, embedding EasyMSA’s 12-level CART decision tree and prioritizing the in-house malab suite (SuperMUSCLE, HAlign-5, FMAlign2, minipoa and ReAlign-N, with MAFFT / MUSCLE / Clustal Omega as compatibility fallbacks). Pass --privacy local_only for one-off confidential offline runs."
+              "easymsa_cloud (Recommended) uploads sequences to EasyMSA for zero-install execution of the full in-house C++ suite (CART-routed HAlign-5 / FMAlign2 / minipoa plus optional ReAlign-N refinement for DNA/RNA; SuperMUSCLE for proteins) and returns an interactive viewer link.",
+              "local runs installed command-line tools offline, prioritizing the in-house malab suite via Conda (-c malab) or GitHub source build; if local in-house execution is unavailable, the agent asks whether to use easymsa_cloud before falling back to legacy tools. Pass --privacy local_only for one-off confidential offline runs."
             ]
           },
           {
