@@ -84,18 +84,22 @@ function aiAgentsSection(locale: Locale): DocsSection {
             type: "list",
             items: zh ? [
               "easymsa_cloud 将序列上传至 EasyMSA，自动选择 DNA/RNA 比对方法，支持用 ReAlign-N 优化核酸比对。蛋白质比对使用 SuperMUSCLE。云端任务会返回交互式查看器链接。",
-              "local 在本机离线运行已安装的命令行工具，包括 supermuscle、mafft、muscle、halign、fmalign2 和 minipoa。对保密数据可传 --privacy local_only 单次强制离线执行。"
+              "local 在本机离线运行已安装的命令行工具，内置与云端一致的 12 层 CART 决策树并优先调用课题组自研套件（SuperMUSCLE、HAlign-5、FMAlign2、minipoa、ReAlign-N；传统工具 MAFFT / MUSCLE / Clustal Omega 作为兼容回退）。对保密数据可传 --privacy local_only 单次强制离线执行。"
             ] : [
               "easymsa_cloud uploads sequences to EasyMSA. It selects a method for DNA/RNA, offers optional ReAlign-N refinement for nucleotide alignments and uses SuperMUSCLE for proteins. Cloud jobs return a direct link to the interactive viewer.",
-              "local runs installed command-line tools offline, including supermuscle, mafft, muscle, halign, fmalign2 and minipoa. Pass --privacy local_only for one-off confidential offline runs."
+              "local runs installed command-line tools offline, embedding EasyMSA’s 12-level CART decision tree and prioritizing the in-house malab suite (SuperMUSCLE, HAlign-5, FMAlign2, minipoa and ReAlign-N, with MAFFT / MUSCLE / Clustal Omega as compatibility fallbacks). Pass --privacy local_only for one-off confidential offline runs."
             ]
           },
           {
             type: "code",
-            label: zh ? "快速自检与命令行安装 (PyPI)" : "Quick verification and CLI install (PyPI)",
+            label: zh ? "快速自检、命令行与本地自研引擎安装 (PyPI & Conda)" : "Quick verification, CLI and local in-house aligner install (PyPI & Conda)",
             language: "bash",
             code: `uvx easymsa-mcp inspect --demo --json
 pip install easymsa-mcp
+# Cross-platform protein & nucleotide aligner (Linux / macOS / Windows):
+conda install -c malab -c conda-forge supermuscle
+# Full Linux / WSL2 malab suite (glibc >= 2.17):
+conda install -c malab -c conda-forge -c bioconda supermuscle halign5 fmalign2 minipoa realign_n
 easymsa-mcp align cohort.fasta -o local-run --privacy local_only`
           },
           {
